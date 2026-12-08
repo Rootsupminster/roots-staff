@@ -209,8 +209,7 @@ def main() -> int:
             print(f"Yetipay dry run: read {len(rows)} finished day(s). Nothing saved.")
             return 0
         result = save_rows(os.environ["MONEY_IMPORT_KEY"].strip(), rows)
-        print(f"Yetipay: {result.get('updated', 0)} day(s) updated, "
-              f"{result.get('kept_manual', 0)} kept as typed in by hand.")
+        print(f"Yetipay: {result.get('updated', 0)} day(s) updated (boxes typed in by hand are left alone).")
         return 0
     except KeyError as exc:
         print(f"Yetipay: missing secret {exc.args[0]}")

@@ -262,8 +262,7 @@ def main() -> int:
             print(f"Dry run: read {len(figs)} days from GoEpos and they add up. Nothing saved.")
             return 0
         result = save(os.environ["MONEY_IMPORT_KEY"].strip(), list(figs.values()))
-        print(f"Done: {result.get('updated', 0)} day(s) updated, "
-              f"{result.get('kept_manual', 0)} kept as typed in by hand.")
+        print(f"Done: {result.get('updated', 0)} day(s) updated (boxes typed in by hand are left alone).")
         return 0
     except KeyError as exc:
         print(f"Missing secret: {exc.args[0]}")

@@ -59,7 +59,9 @@ function numIn(v){ v = String(v || '').replace(/[£,\s]/g, ''); if (v === '') re
 function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.className = 'on'; clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = ''; }, 2400); }
 function fmtIn(n){ return n ? (+n).toFixed(2) : ''; }
 
-function field(attrs, v){ return RO ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00">'; }
+function field(attrs, v, typed){ return RO ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m' + (typed ? ' typed' : '') + '" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00"' + (typed ? ' title="Typed in by hand. Clear it to go back to the automatic figure."' : '') + '>'; }
+// Wednesday to Saturday are delivery days.
+function isDeliveryDay(d){ var w = parseD(d).getDay(); return w >= 3 && w <= 6; }
 function mismatch(x){
   if (x.till_card == null || x.yetipay_card == null || Math.abs(x.till_card - x.yetipay_card) < 1) return '';
   return '<div class="hint warnline">Card doesn\'t match: till ' + money(+x.till_card) + ', Yetipay ' + money(+x.yetipay_card) + '</div>';
@@ -69,7 +71,7 @@ function syncTime(iso){
   return fmtD(d) === today() ? 'at ' + t : nice(fmtD(d)) + ' at ' + t;
 }
 function weekDays(ws){ var a = []; for (var i = 0; i < 7; i++) a.push(addDays(ws, i)); return a; }
-function weekTakings(ws){ return Calc.r2(weekDays(ws).reduce(function(t, d){ var x = days[d]; return t + (x ? (+x.card) + (+x.cash) : 0); }, 0)); }
+function weekTakings(ws){ return Calc.r2(weekDays(ws).reduce(function(t, d){ var x = days[d]; return t + (x ? (+x.card) + (+x.cash) + (+x.delivery || 0) : 0); }, 0)); }
 function weekData(ws){ return (weeks[ws] && weeks[ws].data) || {}; }
 function stepsFor(ws){ var w = weekData(ws); return w.steps || settings.steps; }
 function calcWeek(ws){ var w = weekData(ws); return Calc.run(stepsFor(ws), weekTakings(ws), { net: w.wagesNet, cost: w.wagesCost, contract: w.wagesContract }); }
@@ -88,10 +90,10 @@ function track(p){
     lastErr = ''; setStatus(); return res;
   }, function(e){ saving--; lastErr = (e && e.message) || 'connection problem'; setStatus(); throw e; });
 }
-function saveDay(d){
-  var x = days[d];
-  if (!x || (!+x.card && !+x.cash && !x.note)) { delete days[d]; return track(sb.from('money_days').delete().eq('day', d)); }
-  return track(sb.from('money_days').upsert({ day: d, card: +x.card || 0, cash: +x.cash || 0, note: x.note || '', source: 'manual', updated_at: new Date().toISOString() }));
+function saveDay(d, f){
+  var x = days[d], row = { day: d, updated_at: new Date().toISOString() };
+  row[f] = +x[f] || 0; row[f + '_typed'] = !!x[f + '_typed'];
+  return track(sb.from('money_days').upsert(row));
 }
 function saveWeek(ws){
   var w = weeks[ws] || (weeks[ws] = { week_start: ws, data: {} });
@@ -141,18 +143,20 @@ function renderWeek(){
     '</div>';
 
   // Takings
-  var synced = dlist.map(function(d){ var x = days[d]; return x && x.source === 'goepos' && x.synced_at ? x.synced_at : ''; }).sort().pop();
-  var syncTxt = synced ? 'Till figures updated ' + syncTime(synced) : (RO ? 'From the till' : 'Filled in from the till through the day');
-  h += '<div class="card"><h2>1. Till takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Total</th></tr></thead><tbody>';
-  var tc = 0, tk = 0;
+  var synced = dlist.map(function(d){ var x = days[d]; return x ? [x.synced_at || '', x.delivery_synced_at || ''].sort().pop() : ''; }).sort().pop();
+  var syncTxt = synced ? 'Updated automatically ' + syncTime(synced) : (RO ? 'Card, cash and deliveries' : 'Filled in automatically through the day');
+  h += '<div class="card"><h2>1. Takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Deliveries</th><th class="n">Total</th></tr></thead><tbody>';
+  var tc = 0, tk = 0, tdl = 0;
   dlist.forEach(function(d){
-    var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0; tc += card; tk += cash;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !RO ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</div>' : '') + '</td>' +
-      '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card) + '</td>' +
-      '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash) + '</td>' +
-      '<td class="n" data-tot="' + d + '">' + money(card + cash) + '</td></tr>';
+    var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0, del = +x.delivery || 0; tc += card; tk += cash; tdl += del;
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</div>' : '') + '</td>' +
+      '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card, x.card_typed) + '</td>' +
+      '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash, x.cash_typed) + '</td>' +
+      '<td class="n">' + (isDeliveryDay(d) || del ? field('data-day="' + d + '" data-f="delivery" aria-label="Deliveries ' + d + '"', del, x.delivery_typed) : '<span class="hint">—</span>') + '</td>' +
+      '<td class="n" data-tot="' + d + '">' + money(card + cash + del) + '</td></tr>';
   });
-  h += '<tr class="tot"><td>Week</td><td class="n">' + money(tc) + '</td><td class="n">' + money(tk) + '</td><td class="n">' + money(c.takings) + '</td></tr></tbody></table></div></div>';
+  h += '<tr class="tot"><td>Week</td><td class="n">' + money(tc) + '</td><td class="n">' + money(tk) + '</td><td class="n">' + money(tdl) + '</td><td class="n">' + money(c.takings) + '</td></tr></tbody></table></div>' +
+    (RO ? '' : '<div class="body hint">Yellow boxes were typed in by hand and won\'t be changed automatically. Clear a box to go back to the automatic figure.</div>') + '</div>';
 
   // Wages
   h += '<div class="card"><h2>2. Wages for the week <span class="r">From Sameerah\'s wages document</span></h2><div class="body"><table class="wtab">' +
@@ -213,11 +217,16 @@ function renderWeek(){
 
   root.querySelectorAll('input[data-day]').forEach(function(inp){
     inp.onchange = function(){
-      var v = numIn(inp.value);
-      if (v === null) { toast('Enter an amount like 1234.50'); inp.value = fmtIn((days[inp.dataset.day] || {})[inp.dataset.f]); return; }
-      var d = inp.dataset.day, x = days[d] || (days[d] = { day: d, card: 0, cash: 0, note: '' });
-      x[inp.dataset.f] = v; x.source = 'manual';
-      saveDay(d).catch(function(){});
+      var f = inp.dataset.f, blank = inp.value.trim() === '', v = numIn(inp.value);
+      if (v === null) { toast('Enter an amount like 1234.50'); inp.value = fmtIn((days[inp.dataset.day] || {})[f]); return; }
+      var d = inp.dataset.day, x = days[d] || (days[d] = { day: d, card: 0, cash: 0, delivery: 0, note: '' });
+      if (blank) {
+        // Back to the automatic figure (card can come straight back from Yetipay / the till).
+        x[f + '_typed'] = false;
+        x[f] = f === 'card' ? (+x.yetipay_card || +x.till_card || 0) : 0;
+        if (f === 'card' || x[f] === 0) toast('Back to the automatic figure');
+      } else { x[f] = v; x[f + '_typed'] = true; }
+      saveDay(d, f).catch(function(){});
       rerender();
     };
   });
@@ -360,7 +369,7 @@ function signInForm(msg, ok, mode){
 function loadData(){
   return Promise.all([
     sb.from('money_settings').select('data').eq('id', 1).single(),
-    sb.from('money_days').select('day,card,cash,note,source,synced_at,till_card,yetipay_card,card_tips'),
+    sb.from('money_days').select('day,card,cash,delivery,note,source,synced_at,delivery_synced_at,till_card,yetipay_card,card_tips,card_typed,cash_typed,delivery_typed'),
     sb.from('money_weeks').select('week_start,data')
   ]).then(function(res){
     res.forEach(function(x){ if (x.error) throw x.error; });

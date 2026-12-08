@@ -6,7 +6,8 @@ Copies each day's card and cash takings from GoEpos Web Office into the Roots Mo
 
 - Signs in with a **reports-only** Web Office login, kept in GitHub secrets.
 - Each morning `yetipay_cards.py` reads Yetipay Basecamp's End of day reports (Roots site)
-  and uses those as the card figure. The till's card figure is kept too, and the Money page
+  and uses total minus card tips as the card figure (tips are the staff's). The tips are shown
+  separately on the Money page. The till's card figure is kept too, and the Money page
   flags any day where they differ by £1 or more. It never runs a manual report.
 - Days typed in by hand on the Money page are never overwritten. To hand a day back to
   the till, clear both boxes for that day.

@@ -147,7 +147,7 @@ function renderWeek(){
   var tc = 0, tk = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0; tc += card; tk += cash;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !RO ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + '</td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !RO ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</div>' : '') + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash) + '</td>' +
       '<td class="n" data-tot="' + d + '">' + money(card + cash) + '</td></tr>';
@@ -360,7 +360,7 @@ function signInForm(msg, ok, mode){
 function loadData(){
   return Promise.all([
     sb.from('money_settings').select('data').eq('id', 1).single(),
-    sb.from('money_days').select('day,card,cash,note,source,synced_at,till_card,yetipay_card'),
+    sb.from('money_days').select('day,card,cash,note,source,synced_at,till_card,yetipay_card,card_tips'),
     sb.from('money_weeks').select('week_start,data')
   ]).then(function(res){
     res.forEach(function(x){ if (x.error) throw x.error; });

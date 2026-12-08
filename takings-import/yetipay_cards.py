@@ -27,7 +27,7 @@ import re
 import sys
 from datetime import date, datetime, timedelta
 
-from import_takings import LONDON, ImportError_, save_rows
+from import_takings import LONDON, ImportError_, safe_reason, save_rows
 
 BASECAMP = "https://basecamp.yetipay.me"
 EOD_URL = f"{BASECAMP}/eod-reports"
@@ -157,7 +157,7 @@ def main() -> int:
     except ImportError_ as exc:
         print(f"Yetipay failed: {exc}")
     except Exception as exc:
-        print(f"Yetipay failed: unexpected {type(exc).__name__}")
+        print(f"Yetipay failed: unexpected {type(exc).__name__}: {safe_reason(exc)}")
     return 1
 
 

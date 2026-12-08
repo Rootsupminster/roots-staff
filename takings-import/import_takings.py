@@ -232,6 +232,18 @@ def save_rows(key: str, rows: list[dict]) -> dict:
     return resp.json()
 
 
+def safe_reason(exc: Exception) -> str:
+    """First line of an error, with logins and numbers removed, for the public log."""
+    line = (str(exc).strip().splitlines() or [""])[0]
+    for name in ("GOEPOS_EMAIL", "GOEPOS_PASSWORD", "YETIPAY_EMAIL", "YETIPAY_PASSWORD", "MONEY_IMPORT_KEY"):
+        v = os.environ.get(name, "").strip()
+        if v:
+            line = line.replace(v, "***")
+    line = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "***", line)   # any email
+    line = re.sub(r"\d[\d,]*\.\d{2}", "#", line)               # any money-like number
+    return line[:160]
+
+
 def main() -> int:
     try:
         if not os.environ.get("GOEPOS_EMAIL"):
@@ -256,8 +268,8 @@ def main() -> int:
         print(f"Missing secret: {exc.args[0]}")
     except ImportError_ as exc:
         print(f"Failed: {exc}")
-    except Exception as exc:  # anything else: name only, never page text
-        print(f"Failed: unexpected {type(exc).__name__}")
+    except Exception as exc:
+        print(f"Failed: unexpected {type(exc).__name__}: {safe_reason(exc)}")
     return 1
 
 

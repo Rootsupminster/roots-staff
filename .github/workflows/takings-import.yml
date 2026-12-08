@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only check GoEpos can be read (don't save anything)"
+        description: "Test only: check GoEpos and Yetipay can be read (save nothing)"
         type: boolean
         default: true
       report_date:

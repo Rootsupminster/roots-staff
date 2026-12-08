@@ -1,0 +1,52 @@
+name: GoEpos takings import
+
+# Copies card and cash takings from GoEpos into the Money page through the day.
+# Times are UTC (London in winter; an hour earlier than London in summer).
+on:
+  schedule:
+    - cron: "17 7,10,12,14,16,18,20,22 * * *"   # 7:17am catches yesterday's final total
+    - cron: "52 23 * * *"                       # after close
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only check GoEpos can be read (don't save anything)"
+        type: boolean
+        default: true
+      report_date:
+        description: "Optional YYYY-MM-DD to fill that day and the day before (blank = today)"
+        required: false
+        default: ""
+
+concurrency:
+  group: takings-import
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: takings-import
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: takings-import/requirements.txt
+      - name: Install
+        run: |
+          pip install -q -r requirements.txt
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Copy takings from GoEpos
+        env:
+          GOEPOS_EMAIL: ${{ secrets.GOEPOS_EMAIL }}
+          GOEPOS_PASSWORD: ${{ secrets.GOEPOS_PASSWORD }}
+          MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+          REPORT_DATE: ${{ inputs.report_date }}
+        run: python import_takings.py

@@ -58,6 +58,10 @@ function toast(m){ var t = document.getElementById('toast'); t.textContent = m; 
 function fmtIn(n){ return n ? (+n).toFixed(2) : ''; }
 
 function field(attrs, v){ return VIEW ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00">'; }
+function syncTime(iso){
+  var d = new Date(iso), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return fmtD(d) === today() ? 'at ' + t : nice(fmtD(d)) + ' at ' + t;
+}
 function weekDays(ws){ var a = []; for (var i = 0; i < 7; i++) a.push(addDays(ws, i)); return a; }
 function weekTakings(ws){ return Calc.r2(weekDays(ws).reduce(function(t, d){ var x = days[d]; return t + (x ? (+x.card) + (+x.cash) : 0); }, 0)); }
 function weekData(ws){ return (weeks[ws] && weeks[ws].data) || {}; }
@@ -81,7 +85,7 @@ function track(p){
 function saveDay(d){
   var x = days[d];
   if (!x || (!+x.card && !+x.cash && !x.note)) { delete days[d]; return track(sb.from('money_days').delete().eq('day', d)); }
-  return track(sb.from('money_days').upsert({ day: d, card: +x.card || 0, cash: +x.cash || 0, note: x.note || '', updated_at: new Date().toISOString() }));
+  return track(sb.from('money_days').upsert({ day: d, card: +x.card || 0, cash: +x.cash || 0, note: x.note || '', source: 'manual', updated_at: new Date().toISOString() }));
 }
 function saveWeek(ws){
   var w = weeks[ws] || (weeks[ws] = { week_start: ws, data: {} });
@@ -131,11 +135,13 @@ function renderWeek(){
     '</div>';
 
   // Takings
-  h += '<div class="card"><h2>1. Till takings <span class="r">' + (VIEW ? 'From the till' : 'Enter each day\'s Z-read') + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Total</th></tr></thead><tbody>';
+  var synced = dlist.map(function(d){ var x = days[d]; return x && x.source === 'goepos' && x.synced_at ? x.synced_at : ''; }).sort().pop();
+  var syncTxt = synced ? 'Till figures updated ' + syncTime(synced) : (VIEW ? 'From the till' : 'Filled in from the till through the day');
+  h += '<div class="card"><h2>1. Till takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Total</th></tr></thead><tbody>';
   var tc = 0, tk = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0; tc += card; tk += cash;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span></td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in from the till">Till</span>' : (x.card || x.cash) && !VIEW ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash) + '</td>' +
       '<td class="n" data-tot="' + d + '">' + money(card + cash) + '</td></tr>';
@@ -204,7 +210,7 @@ function renderWeek(){
       var v = numIn(inp.value);
       if (v === null) { toast('Enter an amount like 1234.50'); inp.value = fmtIn((days[inp.dataset.day] || {})[inp.dataset.f]); return; }
       var d = inp.dataset.day, x = days[d] || (days[d] = { day: d, card: 0, cash: 0, note: '' });
-      x[inp.dataset.f] = v;
+      x[inp.dataset.f] = v; x.source = 'manual';
       saveDay(d).catch(function(){});
       rerender();
     };
@@ -348,7 +354,7 @@ function signInForm(msg, ok, mode){
 function loadData(){
   return Promise.all([
     sb.from('money_settings').select('data').eq('id', 1).single(),
-    sb.from('money_days').select('day,card,cash,note'),
+    sb.from('money_days').select('day,card,cash,note,source,synced_at'),
     sb.from('money_weeks').select('week_start,data')
   ]).then(function(res){
     res.forEach(function(x){ if (x.error) throw x.error; });

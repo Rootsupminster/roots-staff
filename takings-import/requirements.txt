@@ -1,0 +1,4 @@
+playwright==1.65.3
+beautifulsoup4==4.15.0
+requests==2.34.2
+pytest==9.2.0

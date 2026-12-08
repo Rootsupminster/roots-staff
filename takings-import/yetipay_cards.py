@@ -69,6 +69,19 @@ def parse_block(block: str) -> Entry | None:
                  tips=_gbp(*t.groups()) if t else None)
 
 
+def describe(blocks: list[str], now: datetime) -> str:
+    """Dates only, for the public log: what each opened report looked like."""
+    parts = []
+    for b in blocks:
+        e = parse_block(b)
+        if e is None:
+            parts.append("unreadable card")
+        else:
+            state = "running" if e.end > now else ("tips ok" if e.tips is not None else "no tips shown")
+            parts.append(f"{e.day:%d %b} ends {e.end:%d %b %H:%M} {state}")
+    return "; ".join(parts) or "no cards"
+
+
 def day_totals(blocks: list[str], now: datetime) -> dict[date, tuple[float, float]]:
     """(card takings without tips, tips) per finished trading day.
 
@@ -189,6 +202,7 @@ def main() -> int:
         first = now.date() - timedelta(days=days_back)
         rows = [{"day": d.isoformat(), "card": card, "tips": tips, "from": "yetipay"}
                 for d, (card, tips) in sorted(totals.items()) if d >= first and card >= 0]
+        print("Yetipay: " + describe(blocks, now))
         if not rows:
             raise ImportError_("No finished end-of-day reports found for the last few days")
         if os.environ.get("DRY_RUN") == "1":

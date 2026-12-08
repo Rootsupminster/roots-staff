@@ -1,6 +1,7 @@
-name: GoEpos takings import
+name: Takings import
 
-# Copies card and cash takings from GoEpos into the Money page through the day.
+# Copies takings into the Money page through the day: card and cash from GoEpos,
+# then Yetipay's final card total each morning (after its 2am end-of-day report).
 # Times are UTC (London in winter; an hour earlier than London in summer).
 on:
   schedule:
@@ -42,7 +43,7 @@ jobs:
         run: |
           pip install -q -r requirements.txt
           python -m playwright install --with-deps chromium > /dev/null
-      - name: Copy takings from GoEpos
+      - name: Card and cash from GoEpos
         env:
           GOEPOS_EMAIL: ${{ secrets.GOEPOS_EMAIL }}
           GOEPOS_PASSWORD: ${{ secrets.GOEPOS_PASSWORD }}
@@ -50,3 +51,11 @@ jobs:
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
           REPORT_DATE: ${{ inputs.report_date }}
         run: python import_takings.py
+      - name: Card totals from Yetipay
+        if: success() || failure()
+        env:
+          YETIPAY_EMAIL: ${{ secrets.YETIPAY_EMAIL }}
+          YETIPAY_PASSWORD: ${{ secrets.YETIPAY_PASSWORD }}
+          MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+        run: python yetipay_cards.py

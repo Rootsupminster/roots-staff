@@ -215,12 +215,14 @@ def get_figures(email: str, password: str, wanted: list[date]) -> dict[date, Day
 # --------------------------------------------------------------------------
 
 def save(key: str, figures: list[DayFigures]) -> dict:
+    return save_rows(key, [{"day": f.day.isoformat(), "card": f.card, "cash": f.cash} for f in figures])
+
+
+def save_rows(key: str, rows: list[dict]) -> dict:
     resp = requests.post(
         f"{SUPABASE_URL}/rest/v1/rpc/money_import_takings",
         headers={"apikey": SUPABASE_PUBLIC_KEY, "Content-Type": "application/json"},
-        json={"p_key": key, "p_rows": [
-            {"day": f.day.isoformat(), "card": f.card, "cash": f.cash} for f in figures
-        ]},
+        json={"p_key": key, "p_rows": rows},
         timeout=30,
     )
     if resp.status_code == 403 or "not allowed" in resp.text:
@@ -232,6 +234,9 @@ def save(key: str, figures: list[DayFigures]) -> dict:
 
 def main() -> int:
     try:
+        if not os.environ.get("GOEPOS_EMAIL"):
+            print("GoEpos: not set up yet (no GOEPOS_EMAIL secret). Skipped.")
+            return 0
         today = (date.fromisoformat(os.environ["REPORT_DATE"]) if os.environ.get("REPORT_DATE")
                  else datetime.now(LONDON).date())
         wanted = [today - timedelta(days=1), today]

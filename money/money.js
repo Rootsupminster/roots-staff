@@ -58,6 +58,10 @@ function toast(m){ var t = document.getElementById('toast'); t.textContent = m; 
 function fmtIn(n){ return n ? (+n).toFixed(2) : ''; }
 
 function field(attrs, v){ return VIEW ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00">'; }
+function mismatch(x){
+  if (x.till_card == null || x.yetipay_card == null || Math.abs(x.till_card - x.yetipay_card) < 1) return '';
+  return '<div class="hint warnline">Card doesn\'t match: till ' + money(+x.till_card) + ', Yetipay ' + money(+x.yetipay_card) + '</div>';
+}
 function syncTime(iso){
   var d = new Date(iso), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return fmtD(d) === today() ? 'at ' + t : nice(fmtD(d)) + ' at ' + t;
@@ -141,7 +145,7 @@ function renderWeek(){
   var tc = 0, tk = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0; tc += card; tk += cash;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in from the till">Till</span>' : (x.card || x.cash) && !VIEW ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + '</td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !VIEW ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash) + '</td>' +
       '<td class="n" data-tot="' + d + '">' + money(card + cash) + '</td></tr>';
@@ -354,7 +358,7 @@ function signInForm(msg, ok, mode){
 function loadData(){
   return Promise.all([
     sb.from('money_settings').select('data').eq('id', 1).single(),
-    sb.from('money_days').select('day,card,cash,note,source,synced_at'),
+    sb.from('money_days').select('day,card,cash,note,source,synced_at,till_card,yetipay_card'),
     sb.from('money_weeks').select('week_start,data')
   ]).then(function(res){
     res.forEach(function(x){ if (x.error) throw x.error; });

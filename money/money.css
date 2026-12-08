@@ -59,6 +59,7 @@ select{padding:8px;border:1px solid #d5dbe3;border-radius:8px;background:#fff}
 .pill.part{background:#fdecc8;color:#8a5300}
 .pill.wait{background:#eef1f5;color:#6b7785}
 .pill.till{background:#e8f0fe;color:#1a56b0}
+.warnline{color:#b42318;font-weight:700;margin-top:2px}
 .chk{width:22px;height:22px;accent-color:#1b7a43;cursor:pointer}
 .alert{border-radius:12px;padding:14px 16px;margin-bottom:16px}
 .alert.bad{background:#fff5f4;border:1px solid #f1c4bf}

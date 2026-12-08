@@ -1,4 +1,4 @@
-# Takings import (GoEpos + Yetipay)
+# Takings import (GoEpos + Yetipay + Deliverect)
 
 Copies each day's card and cash takings from GoEpos Web Office into the Roots Money page
 (`/money/` and Jodie's `/money-view/`). It runs on GitHub's servers through the day
@@ -24,8 +24,14 @@ Copies each day's card and cash takings from GoEpos Web Office into the Roots Mo
 | `MONEY_IMPORT_KEY` | the key that lets this fill in takings (and nothing else) |
 | `YETIPAY_EMAIL` | a non-admin Basecamp login with access to the Roots site |
 | `YETIPAY_PASSWORD` | its password |
+| `DELIVERECT_EMAIL` | a Deliverect login that can see Analytics |
+| `DELIVERECT_PASSWORD` | its password |
 
-Either half can be set up on its own; a missing login is skipped.
+Each part can be set up on its own; a missing login is skipped.
+
+`deliverect_sales.py` reads Analytics > Orders > the weekly table in Revenue view (what customers
+paid on Deliveroo, Uber Eats, Just Eat and storekit, before the channels' commission) and fills
+the Deliveries column for yesterday and today.
 
 ## Test it
 

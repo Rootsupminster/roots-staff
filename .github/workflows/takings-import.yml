@@ -1,7 +1,8 @@
 name: Takings import
 
 # Copies takings into the Money page through the day: card and cash from GoEpos,
-# then Yetipay's final card total each morning (after its 2am end-of-day report).
+# Yetipay's final card total each morning (after its 2am end-of-day report),
+# and delivery sales from Deliverect.
 # Times are UTC (London in winter; an hour earlier than London in summer).
 on:
   schedule:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Test only: check GoEpos and Yetipay can be read (save nothing)"
+        description: "Test only: check GoEpos, Yetipay and Deliverect can be read (save nothing)"
         type: boolean
         default: true
       report_date:
@@ -59,3 +60,11 @@ jobs:
           MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python yetipay_cards.py
+      - name: Delivery sales from Deliverect
+        if: success() || failure()
+        env:
+          DELIVERECT_EMAIL: ${{ secrets.DELIVERECT_EMAIL }}
+          DELIVERECT_PASSWORD: ${{ secrets.DELIVERECT_PASSWORD }}
+          MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+        run: python deliverect_sales.py

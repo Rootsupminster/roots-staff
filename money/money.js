@@ -145,17 +145,17 @@ function renderWeek(){
   // Takings
   var synced = dlist.map(function(d){ var x = days[d]; return x ? [x.synced_at || '', x.delivery_synced_at || ''].sort().pop() : ''; }).sort().pop();
   var syncTxt = synced ? 'Updated automatically ' + syncTime(synced) : (RO ? 'Card, cash and deliveries' : 'Filled in automatically through the day');
-  h += '<div class="card"><h2>1. Takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Deliveries</th><th class="n">Total</th></tr></thead><tbody>';
+  h += '<div class="card"><h2>1. Takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table class="tk"><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n"><span class="dl">Deliveries</span><span class="ds">Deliv.</span></th><th class="n tcol">Total</th></tr></thead><tbody>';
   var tc = 0, tk = 0, tdl = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0, del = +x.delivery || 0; tc += card; tk += cash; tdl += del;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</div>' : '') + '</td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b><span class="dl">' + DOWL[parseD(d).getDay()] + '</span><span class="ds">' + DOW[parseD(d).getDay()] + '</span></b> <span class="hint">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint"><span class="dl">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</span><span class="ds">Tips ' + money(+x.card_tips) + ' left out</span></div>' : '') + '<div class="mtot">' + money(card + cash + del) + '</div></td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card, x.card_typed) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash, x.cash_typed) + '</td>' +
       '<td class="n">' + (isDeliveryDay(d) || del ? field('data-day="' + d + '" data-f="delivery" aria-label="Deliveries ' + d + '"', del, x.delivery_typed) : '<span class="hint">—</span>') + '</td>' +
-      '<td class="n" data-tot="' + d + '">' + money(card + cash + del) + '</td></tr>';
+      '<td class="n tcol" data-tot="' + d + '">' + money(card + cash + del) + '</td></tr>';
   });
-  h += '<tr class="tot"><td>Week</td><td class="n">' + money(tc) + '</td><td class="n">' + money(tk) + '</td><td class="n">' + money(tdl) + '</td><td class="n">' + money(c.takings) + '</td></tr></tbody></table></div>' +
+  h += '<tr class="tot"><td>Week<div class="mtot">' + money(c.takings) + '</div></td><td class="n">' + money(tc) + '</td><td class="n">' + money(tk) + '</td><td class="n">' + money(tdl) + '</td><td class="n tcol">' + money(c.takings) + '</td></tr></tbody></table></div>' +
     (RO ? '' : '<div class="body hint">Yellow boxes were typed in by hand and won\'t be changed automatically. Clear a box to go back to the automatic figure.</div>') + '</div>';
 
   // Wages

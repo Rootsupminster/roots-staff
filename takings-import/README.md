@@ -34,3 +34,5 @@ means GoEpos was read and the figures add up. Run again unticked to save.
 ## Tests
 
 `pip install -r requirements.txt && python -m playwright install chromium && pytest -q tests`
+
+On GitHub the scripts use the runner's own Google Chrome (`PW_CHANNEL=chrome`), so no browser is downloaded.

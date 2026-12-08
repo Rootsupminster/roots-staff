@@ -95,7 +95,8 @@ def read_eod_page(email: str, password: str, site: str) -> str:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # On GitHub's machines, use the Google Chrome that's already installed (PW_CHANNEL=chrome).
+        browser = p.chromium.launch(channel=os.environ.get("PW_CHANNEL") or None)
         context = browser.new_context(locale="en-GB", timezone_id="Europe/London")
         page = context.new_page()
         page.set_default_timeout(45_000)

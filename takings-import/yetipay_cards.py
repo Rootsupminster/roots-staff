@@ -79,6 +79,18 @@ def complete_days(totals: dict[date, float], text: str, now: datetime) -> dict[d
     return out
 
 
+def where(page) -> str:
+    """Which screen we're on, for the public log: the page address and headings
+    (never figures or form contents)."""
+    try:
+        path = page.url.split("?")[0].replace(BASECAMP, "") or "/"
+        heads = page.locator("h1, h2, h3").all_inner_texts()[:3]
+        heads = [re.sub(r"[\d£,.]+", "#", h.strip())[:40] for h in heads if h.strip()]
+        return f"page {path}" + (f", headings: {' / '.join(heads)}" if heads else "")
+    except Exception:
+        return "page unknown"
+
+
 def read_eod_page(email: str, password: str, site: str) -> str:
     from playwright.sync_api import sync_playwright
 
@@ -89,32 +101,38 @@ def read_eod_page(email: str, password: str, site: str) -> str:
         page.set_default_timeout(45_000)
         try:
             page.goto(EOD_URL, wait_until="domcontentloaded")
-            # Signed out, Basecamp shows its sign-in form first.
+            # Signed out, Basecamp shows its sign-in form first (/signin).
             pw = page.locator("input[type=password]").first
             try:
                 pw.wait_for(timeout=20_000)
             except Exception:
-                raise ImportError_("Yetipay's sign-in page didn't appear") from None
-            page.locator("input[type=email], input[name=email], input[name=username], input[autocomplete=username]").first.fill(email)
+                raise ImportError_(f"Yetipay's sign-in page didn't appear ({where(page)})") from None
+            page.get_by_label("Email").first.fill(email)
             pw.fill(password)
-            page.locator("button[type=submit], button:has-text('Log in'), button:has-text('Sign in')").first.click()
+            page.get_by_role("button", name=re.compile(r"^\s*sign in\s*$", re.I)).click()
             try:
-                page.wait_for_selector("text=Choose a site", timeout=30_000)
+                page.wait_for_url(lambda u: "/signin" not in u, timeout=30_000)
             except Exception:
-                if page.locator("input[type=password]").count() and page.locator("input[type=password]").first.is_visible():
-                    raise ImportError_("Yetipay sign-in failed: check the YETIPAY_EMAIL and YETIPAY_PASSWORD secrets") from None
-                if page.get_by_text(re.compile(r"code|verification", re.I)).count():
-                    raise ImportError_("Yetipay asked for a verification code, so it can't be read automatically") from None
-                if "/eod-reports" not in page.url:
-                    page.goto(EOD_URL, wait_until="domcontentloaded")
-                page.wait_for_selector("text=Choose a site", timeout=20_000)
+                raise ImportError_("Yetipay sign-in failed: check the YETIPAY_EMAIL and YETIPAY_PASSWORD secrets"
+                                   f" ({where(page)})") from None
 
-            # Choose the site (skip if it's already the one shown).
+            if "/eod-reports" not in page.url:
+                page.goto(EOD_URL, wait_until="domcontentloaded")
+            try:
+                page.get_by_text("End of day reports").first.wait_for(timeout=30_000)
+            except Exception:
+                raise ImportError_(f"Yetipay's end-of-day page didn't open ({where(page)})") from None
+
+            # A login with several sites shows a "Choose a site" box; one with a single site may not.
             box = page.get_by_label("Choose a site")
-            if (box.input_value() or "").strip() != site:
-                box.click()
-                page.get_by_role("option", name=site, exact=True).click()
-            page.wait_for_selector("text=Total", timeout=30_000)
+            if box.count():
+                if (box.first.input_value() or "").strip() != site:
+                    box.first.click()
+                    page.get_by_role("option", name=site, exact=True).click()
+            try:
+                page.get_by_text(re.compile(r"^\s*Total\s*$")).first.wait_for(timeout=30_000)
+            except Exception:
+                raise ImportError_(f"No end-of-day reports showed for the {site} site ({where(page)})") from None
             page.wait_for_timeout(1500)  # let the list finish loading
             text = page.locator("main").inner_text()
         finally:

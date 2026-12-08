@@ -88,3 +88,33 @@ def test_day_not_closed_by_2am_report_is_left_out():
 def test_report_still_running_is_ignored():
     early = datetime(2026, 12, 8, 1, 30, tzinfo=LONDON)  # before 7 Dec's report closes
     assert date(2026, 12, 7) not in yc.parse_eod_text(PAGE, early)
+
+
+# --- browser steps against the stand-in Basecamp (tests/mock/yeti.py) ---
+import pytest  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "mock"))
+import yeti  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def mock_yeti():
+    s = yeti.start(8798)
+    yield "http://127.0.0.1:8798"
+    s.shutdown()
+
+
+@pytest.mark.parametrize("with_box", [False, True])
+def test_reads_eod_page(mock_yeti, monkeypatch, with_box):
+    yeti.STATE["with_box"] = with_box
+    monkeypatch.setattr(yc, "BASECAMP", mock_yeti)
+    monkeypatch.setattr(yc, "EOD_URL", mock_yeti + "/eod-reports")
+    text = yc.read_eod_page("reports@example.com", "right", "Roots")
+    assert yc.parse_eod_text(text, NOW)[date(2026, 12, 7)] == 1111.11
+
+
+def test_wrong_password_is_reported(mock_yeti, monkeypatch):
+    monkeypatch.setattr(yc, "BASECAMP", mock_yeti)
+    monkeypatch.setattr(yc, "EOD_URL", mock_yeti + "/eod-reports")
+    with pytest.raises(yc.ImportError_, match="sign-in failed"):
+        yc.read_eod_page("reports@example.com", "wrong", "Roots")

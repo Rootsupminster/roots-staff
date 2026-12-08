@@ -105,7 +105,9 @@ input.m.typed{background:#fff8dc;border-color:#e8cf7a}
   .weeknav .range{min-width:0}
   /* Takings on phones: day total sits under the day name, boxes share the width */
   .tk{table-layout:fixed}
-  .tk th:first-child,.tk td:first-child{width:27%}
+  .tk th:first-child,.tk td:first-child{width:21%}
+  .tk .yp{display:none}
+  .tk .dd{display:block;font-size:12px}
   .tk .tcol{display:none}
   .tk .dl{display:none}
   .tk .ds{display:inline}
@@ -115,7 +117,7 @@ input.m.typed{background:#fff8dc;border-color:#e8cf7a}
   .tk td:first-child{font-size:14px}
   .tk .hint{font-size:11px}
   .tk .pill{font-size:10px;padding:1px 6px}
-  .tk input.m{width:100%;min-width:0;padding:8px 5px;font-size:15px}
+  .tk input.m{width:100%;min-width:0;padding:8px 4px;font-size:15px}
   .tk tr.tot td{font-size:13px}
 }
 @media print{.top,.weeknav,.noprint{display:none!important}body{background:#fff}.card{break-inside:avoid}}

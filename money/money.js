@@ -149,7 +149,7 @@ function renderWeek(){
   var tc = 0, tk = 0, tdl = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0, del = +x.delivery || 0; tc += card; tk += cash; tdl += del;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b><span class="dl">' + DOWL[parseD(d).getDay()] + '</span><span class="ds">' + DOW[parseD(d).getDay()] + '</span></b> <span class="hint">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + (+x.card_tips > 0 ? '<div class="hint"><span class="dl">Card tips ' + money(+x.card_tips) + ' not counted (staff\'s)</span><span class="ds">Tips ' + money(+x.card_tips) + ' left out</span></div>' : '') + '<div class="mtot">' + money(card + cash + del) + '</div></td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b><span class="dl">' + DOWL[parseD(d).getDay()] + '</span><span class="ds">' + DOW[parseD(d).getDay()] + '</span></b> <span class="hint dd">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till yp" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + '<div class="mtot">' + money(card + cash + del) + '</div></td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card, x.card_typed) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash, x.cash_typed) + '</td>' +
       '<td class="n">' + (isDeliveryDay(d) || del ? field('data-day="' + d + '" data-f="delivery" aria-label="Deliveries ' + d + '"', del, x.delivery_typed) : '<span class="hint">—</span>') + '</td>' +

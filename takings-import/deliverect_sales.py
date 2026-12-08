@@ -1,8 +1,9 @@
 """Roots: copy delivery sales from Deliverect into the Money page's Deliveries column.
 
 Signs in to Deliverect (frontend.deliverect.com), opens Analytics > Orders, switches
-the weekly day-by-hour table to Revenue, and adds up each day's column for this week
-and last week. Yesterday's and today's totals are sent to the Money page.
+the weekly day-by-hour table to Revenue and, one channel at a time, adds up each day's
+column for this week and last week. Yesterday's and today's totals per channel are sent
+to the Money page, which takes each platform's commission off (rates in its Settings).
 
 Deliverect's "Revenue" is what customers paid for successful orders on every channel
 (Deliveroo, Uber Eats, Just Eat, storekit): it includes VAT and the channels' own fees,
@@ -49,20 +50,71 @@ READ_WEEK_JS = r"""() => {
 }"""
 
 
+# Runs inside the page: set up helpers for Deliverect's dropdowns (react-select).
+DX_JS = r"""() => {
+  const dx = window.__dx = {
+    sleep: ms => new Promise(r => setTimeout(r, ms)),
+    press(el) { ['mousedown', 'mouseup', 'click'].forEach(t => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, button: 0 }))); },
+    controls() { return [...document.querySelectorAll('.list-select-filter-item__control')]; },
+    viewCtl() { const wk = document.querySelector('.week-selector__date');
+      const before = dx.controls().filter(c => c.compareDocumentPosition(wk) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return before[before.length - 1]; },
+    chCtl() { // the "Filter on channels" box; remembered, as its label changes once a channel is picked
+      if (!dx._ch || !dx._ch.isConnected) dx._ch = dx.controls().find(c => /filter on channels/i.test(c.textContent));
+      return dx._ch; },
+    async options(ctl) { dx.press(ctl); await dx.sleep(500);
+      const names = [...document.querySelectorAll('.list-select-filter-item__option')].map(o => o.textContent.trim());
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await dx.sleep(200); return names; },
+    async pick(ctl, text) { dx.press(ctl); await dx.sleep(500);
+      const o = [...document.querySelectorAll('.list-select-filter-item__option')].find(o => o.textContent.trim() === text);
+      if (!o) return false; dx.press(o); await dx.sleep(300);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await dx.sleep(200); return true; },
+    read: """ + READ_WEEK_JS + r""",
+    async settle() { let last = null;
+      for (let i = 0; i < 60; i++) { await dx.sleep(250); const r = dx.read(); const k = JSON.stringify(r);
+        if ((r.empty || r.cells >= 168) && k === last) return r; last = k; }
+      return dx.read(); },
+  };
+  return true;
+}"""
+
+# Runs inside the page: for each channel on its own, read this week and last week.
+CHANNEL_WEEKS_JS = r"""async (weeks) => {
+  const dx = window.__dx;
+  if (!(await dx.pick(dx.viewCtl(), 'Revenue'))) throw new Error('Revenue view not found');
+  const channels = (await dx.options(dx.chCtl())).filter(n => n && !/^no options$/i.test(n));
+  const out = {}; let current = null;
+  for (const ch of channels) {
+    if (current) await dx.pick(dx.chCtl(), current);   // untick the last one
+    await dx.pick(dx.chCtl(), ch); current = ch;
+    const ws = [];
+    for (let w = 0; w < weeks; w++) {
+      ws.push(await dx.settle());
+      if (w < weeks - 1) { document.querySelector('.week-selector__prev-week').click(); await dx.sleep(500); }
+    }
+    for (let w = 1; w < weeks; w++) { document.querySelector('.week-selector__next-week').click(); await dx.sleep(300); }
+    out[ch] = ws;
+  }
+  return out;
+}"""
+
+
 def parse_week(week: dict) -> dict[date, float]:
     """{'range': '11/30/2026 - 12/06/2026', 'heads': ['Mon (Nov 30)', ...], 'sums': [...]}"""
     m = re.fullmatch(r"(\d\d)/(\d\d)/(\d{4}) - (\d\d)/(\d\d)/(\d{4})", week.get("range", ""))
     if not m:
         raise ImportError_("Couldn't read the week shown in Deliverect")
     monday = date(int(m[3]), int(m[1]), int(m[2]))
-    if len(week.get("heads", [])) != 7:
+    if week.get("cells", 0) and len(week.get("heads", [])) != 7:
         raise ImportError_("Deliverect's daily table didn't show 7 days")
-    if not week.get("empty") and week.get("cells", 0) < 7 * 24:
+    if week.get("cells", 0) == 0:  # no orders that week (Deliverect shows no table)
+        return {monday + timedelta(days=i): 0.0 for i in range(7)}
+    if week.get("cells", 0) < 7 * 24:
         raise ImportError_("Deliverect's daily table didn't finish loading")
     return {monday + timedelta(days=i): round(v, 2) for i, v in enumerate(week["sums"])}
 
 
-def read_weeks(email: str, password: str, weeks: int = 2) -> list[dict]:
+def read_weeks(email: str, password: str, weeks: int = 2) -> dict[str, list[dict]]:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
@@ -96,33 +148,14 @@ def read_weeks(email: str, password: str, weeks: int = 2) -> list[dict]:
                 raise ImportError_(f"Deliverect's Orders analytics didn't open ({where(page)})") from None
             date_box.scroll_into_view_if_needed()
 
-            # Switch the weekly table from Orders to Revenue.
-            panel = date_box.locator("xpath=ancestor::div[.//div[contains(@class,'list-select-filter-item__control')]][1]")
-            panel.locator(".list-select-filter-item__control").first.click()
-            page.locator(".list-select-filter-item__option", has_text=re.compile(r"^\s*Revenue\s*$")).first.click()
-
-            out = []
-            for i in range(weeks):
-                out.append(wait_for_week(page))
-                if i < weeks - 1:
-                    page.locator(".week-selector__prev-week").click()
-                    page.wait_for_timeout(500)
+            page.wait_for_timeout(1500)
+            page.evaluate(DX_JS)
+            out = page.evaluate(CHANNEL_WEEKS_JS, weeks)
+            if not out:
+                raise ImportError_("Couldn't find Deliverect's channel list")
         finally:
             browser.close()
     return out
-
-
-def wait_for_week(page) -> dict:
-    """Read the table once it has loaded and stopped changing."""
-    last = None
-    for _ in range(80):  # up to ~20s
-        page.wait_for_timeout(250)
-        week = page.evaluate(READ_WEEK_JS)
-        ready = week["empty"] or week["cells"] >= 7 * 24
-        if ready and week == last:
-            return week
-        last = week
-    return last
 
 
 def where(page) -> str:
@@ -141,16 +174,21 @@ def main() -> int:
             print("Deliverect: not set up yet (no DELIVERECT_EMAIL secret). Skipped.")
             return 0
         today = datetime.now(LONDON).date()
-        weeks = read_weeks(os.environ["DELIVERECT_EMAIL"].strip(), os.environ["DELIVERECT_PASSWORD"])
-        days: dict[date, float] = {}
-        for w in weeks:
-            days.update(parse_week(w))
+        by_channel = read_weeks(os.environ["DELIVERECT_EMAIL"].strip(), os.environ["DELIVERECT_PASSWORD"])
         wanted = [today - timedelta(days=1), today]
-        missing = [d for d in wanted if d not in days]
-        if missing:
-            raise ImportError_("Deliverect's table didn't include " + ", ".join(f"{d:%a %d %b}" for d in missing))
-        rows = [{"day": d.isoformat(), "delivery": days[d], "from": "deliverect"} for d in wanted]
-        print("Deliverect: read " + ", ".join(f"{d:%a %d %b}" for d in wanted))
+        per_day: dict[date, dict[str, float]] = {d: {} for d in wanted}
+        for ch, weeks in by_channel.items():
+            days: dict[date, float] = {}
+            for w in weeks:
+                days.update(parse_week(w))
+            for d in wanted:
+                if d not in days:
+                    raise ImportError_(f"Deliverect's table didn't include {d:%a %d %b}")
+                if days[d]:
+                    per_day[d][ch] = days[d]
+        rows = [{"day": d.isoformat(), "delivery": round(sum(per_day[d].values()), 2), "channels": per_day[d],
+                 "from": "deliverect"} for d in wanted]
+        print("Deliverect: read " + ", ".join(f"{d:%a %d %b}" for d in wanted) + f" for {len(by_channel)} channel(s)")
         if os.environ.get("DRY_RUN") == "1":
             print("Deliverect dry run: nothing saved.")
             return 0

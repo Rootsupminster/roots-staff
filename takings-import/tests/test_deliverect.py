@@ -34,15 +34,24 @@ def mock_deliv():
     s.shutdown()
 
 
-def test_reads_this_week_and_last(mock_deliv, monkeypatch):
+def test_reads_each_channel(mock_deliv, monkeypatch):
     monkeypatch.setattr(ds, "ORDERS_URL", mock_deliv + "/dashboard/orders")
     monkeypatch.setattr(ds, "SIGNED_IN", re.compile(r"^" + re.escape(mock_deliv) + r"/dashboard"))
-    weeks = ds.read_weeks("reports@example.com", "right", weeks=2)
-    d = {}
-    for w in weeks:
-        d.update(ds.parse_week(w))
-    assert d[date(2026, 12, 9)] == 101.5 and d[date(2026, 12, 10)] == 202.25
-    assert d[date(2026, 12, 4)] == 30
+    by_channel = ds.read_weeks("reports@example.com", "right", weeks=2)
+    assert set(by_channel) == {"Deliveroo", "Uber Eats", "Just Eat"}
+    def days(ch):
+        d = {}
+        for w in by_channel[ch]:
+            d.update(ds.parse_week(w))
+        return d
+    assert days("Deliveroo")[date(2026, 12, 9)] == 60 and days("Deliveroo")[date(2026, 12, 4)] == 25
+    assert days("Uber Eats")[date(2026, 12, 9)] == 41.5 and days("Uber Eats")[date(2026, 12, 10)] == 202.25
+    assert days("Just Eat")[date(2026, 12, 9)] == 0   # no orders: no table, counted as 0
+
+
+def test_week_with_no_orders_is_zero():
+    w = {"range": "11/30/2026 - 12/06/2026", "heads": [], "sums": [], "cells": 0, "empty": False}
+    assert set(ds.parse_week(w).values()) == {0.0}
 
 
 def test_wrong_password_is_reported(mock_deliv, monkeypatch):

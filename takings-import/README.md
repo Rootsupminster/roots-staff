@@ -29,9 +29,10 @@ Copies each day's card and cash takings from GoEpos Web Office into the Roots Mo
 
 Each part can be set up on its own; a missing login is skipped.
 
-`deliverect_sales.py` reads Analytics > Orders > the weekly table in Revenue view (what customers
-paid on Deliveroo, Uber Eats, Just Eat and storekit, before the channels' commission) and fills
-the Deliveries column for yesterday and today.
+`deliverect_sales.py` reads Analytics > Orders > the weekly table in Revenue view, one channel at a
+time (what customers paid on Deliveroo, Uber Eats, Just Eat and storekit), and saves yesterday's
+and today's totals per channel. The Money page takes each platform's commission off (rates in its
+Settings) so the Deliveries column shows what actually arrives.
 
 ## Test it
 

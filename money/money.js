@@ -61,7 +61,17 @@ function fmtIn(n){ return n ? (+n).toFixed(2) : ''; }
 
 function field(attrs, v, typed){ return RO ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m' + (typed ? ' typed' : '') + '" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00"' + (typed ? ' title="Typed in by hand. Clear it to go back to the automatic figure."' : '') + '>'; }
 // Wednesday to Saturday are delivery days.
-function isDeliveryDay(d){ var w = parseD(d).getDay(); return w >= 3 && w <= 6; }
+function isDeliveryDay(d){ return (settings.deliveryDays || [3, 4, 5, 6]).indexOf(parseD(d).getDay()) > -1; }
+var CHANNELS = ['Deliveroo', 'Uber Eats', 'Just Eat', 'storekit', 'Deliverect'];
+// What actually arrives from deliveries: each platform's sales minus its commission (Settings).
+// A figure typed in by hand is taken as what arrived.
+function deliveryArrives(x){
+  if (!x) return 0;
+  if (x.delivery_typed || !x.delivery_channels) return +x.delivery || 0;
+  var c = settings.commission || {};
+  return Calc.r2(Object.keys(x.delivery_channels).reduce(function(t, ch){
+    return t + (+x.delivery_channels[ch] || 0) * (1 - (+c[ch] || 0) / 100); }, 0));
+}
 function mismatch(x){
   if (x.till_card == null || x.yetipay_card == null || Math.abs(x.till_card - x.yetipay_card) < 1) return '';
   return '<div class="hint warnline">Card doesn\'t match: till ' + money(+x.till_card) + ', Yetipay ' + money(+x.yetipay_card) + '</div>';
@@ -71,7 +81,7 @@ function syncTime(iso){
   return fmtD(d) === today() ? 'at ' + t : nice(fmtD(d)) + ' at ' + t;
 }
 function weekDays(ws){ var a = []; for (var i = 0; i < 7; i++) a.push(addDays(ws, i)); return a; }
-function weekTakings(ws){ return Calc.r2(weekDays(ws).reduce(function(t, d){ var x = days[d]; return t + (x ? (+x.card) + (+x.cash) + (+x.delivery || 0) : 0); }, 0)); }
+function weekTakings(ws){ return Calc.r2(weekDays(ws).reduce(function(t, d){ var x = days[d]; return t + (x ? (+x.card) + (+x.cash) + deliveryArrives(x) : 0); }, 0)); }
 function weekData(ws){ return (weeks[ws] && weeks[ws].data) || {}; }
 function stepsFor(ws){ var w = weekData(ws); return w.steps || settings.steps; }
 function calcWeek(ws){ var w = weekData(ws); return Calc.run(stepsFor(ws), weekTakings(ws), { net: w.wagesNet, cost: w.wagesCost, contract: w.wagesContract }); }
@@ -148,11 +158,11 @@ function renderWeek(){
   h += '<div class="card"><h2>1. Takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table class="tk"><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n"><span class="dl">Deliveries</span><span class="ds">Deliv.</span></th><th class="n tcol">Total</th></tr></thead><tbody>';
   var tc = 0, tk = 0, tdl = 0;
   dlist.forEach(function(d){
-    var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0, del = +x.delivery || 0; tc += card; tk += cash; tdl += del;
+    var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0, del = deliveryArrives(x); tc += card; tk += cash; tdl += del;
     h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b><span class="dl">' + DOWL[parseD(d).getDay()] + '</span><span class="ds">' + DOW[parseD(d).getDay()] + '</span></b> <span class="hint dd">' + nice(d) + '</span>' + (x.yetipay_card != null ? ' <span class="pill till yp" title="Card from Yetipay\'s end-of-day report">Yetipay</span>' : '') + mismatch(x) + '<div class="mtot">' + money(card + cash + del) + '</div></td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card, x.card_typed) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash, x.cash_typed) + '</td>' +
-      '<td class="n">' + (isDeliveryDay(d) || del ? field('data-day="' + d + '" data-f="delivery" aria-label="Deliveries ' + d + '"', del, x.delivery_typed) : '<span class="hint">—</span>') + '</td>' +
+      '<td class="n">' + (isDeliveryDay(d) || del ? field('data-day="' + d + '" data-f="delivery" aria-label="Deliveries ' + d + '"', del, x.delivery_typed).replace('<input ', (!x.delivery_typed && x.delivery_channels ? '<input title="Customers paid ' + money(+x.delivery || 0) + '; this is after each platform\'s commission" ' : '<input ')) : '<span class="hint">—</span>') + '</td>' +
       '<td class="n tcol" data-tot="' + d + '">' + money(card + cash + del) + '</td></tr>';
   });
   h += '<tr class="tot"><td>Week<div class="mtot">' + money(c.takings) + '</div></td><td class="n">' + money(tc) + '</td><td class="n">' + money(tk) + '</td><td class="n">' + money(tdl) + '</td><td class="n tcol">' + money(c.takings) + '</td></tr></tbody></table></div>' +
@@ -315,6 +325,16 @@ function renderSettings(){
       '<td>' + (fixedKind ? '' : '<button class="btn small danger" data-rm="' + i + '" aria-label="Remove">✕</button>') + '</td></tr>';
   });
   h += '</tbody></table></div><div class="body row"><button class="btn" id="add">+ Add a transfer</button></div></div>';
+  var comm = settings.commission || {}, dd = settings.deliveryDays || [3, 4, 5, 6];
+  var seen = {}; Object.keys(days).forEach(function(k){ var c = days[k].delivery_channels; if (c) Object.keys(c).forEach(function(n){ seen[n] = 1; }); });
+  var chans = CHANNELS.concat(Object.keys(seen).filter(function(n){ return CHANNELS.indexOf(n) < 0; }));
+  h += '<div class="card"><h2>Deliveries</h2><div class="body">' +
+    '<div style="font-size:12px;font-weight:700;color:#6b7785;margin-bottom:6px">Delivery days</div><div class="row" style="margin-bottom:16px">' +
+    [1, 2, 3, 4, 5, 6, 0].map(function(w){ return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="ddw" value="' + w + '"' + (dd.indexOf(w) > -1 ? ' checked' : '') + '> ' + DOW[w] + '</label>'; }).join('') + '</div>' +
+    '<div style="font-size:12px;font-weight:700;color:#6b7785;margin-bottom:4px">Commission and fees taken by each platform</div>' +
+    '<p class="hint" style="margin:0 0 10px">As a % of what the customer paid. Include the VAT the platform charges on its commission and any per-order fees, so the Deliveries column shows what actually arrives.</p>' +
+    '<table class="wtab">' + chans.map(function(n){ return '<tr><td><label for="cm_' + esc(n) + '">' + esc(n) + '</label></td><td class="n"><input class="m cm" id="cm_' + esc(n) + '" data-ch="' + esc(n) + '" inputmode="decimal" value="' + esc(comm[n] != null ? comm[n] : '') + '" placeholder="0"> %</td></tr>'; }).join('') + '</table>' +
+    '</div></div>';
   h += '<div class="card"><h2>Other settings</h2><div class="body wagesgrid">' +
     '<div><label for="flag" style="font-size:12px;font-weight:700;color:#6b7785">Flag wages over (% of takings)</label><input class="m" id="flag" inputmode="decimal" value="' + esc(settings.wagesFlagPct) + '"></div>' +
     '<div style="grid-column:span 2"><label for="lo" style="font-size:12px;font-weight:700;color:#6b7785">What to do with anything left over</label><input class="t" id="lo" value="' + esc(settings.leftoverNote || '') + '"></div></div></div>';
@@ -335,7 +355,12 @@ function renderSettings(){
     var f = numIn(document.getElementById('flag').value);
     var pct = editSteps.filter(function(s){ return s.kind === 'pct'; }).reduce(function(t, s){ return t + (+s.value || 0); }, 0);
     if (pct > 100) { toast('The percentages add up to more than 100%'); return; }
-    var next = { steps: editSteps, wagesFlagPct: f === null ? 35 : f, leftoverNote: document.getElementById('lo').value };
+    var commission = {}, bad = false;
+    root.querySelectorAll('input.cm').forEach(function(inp){ var v = numIn(inp.value); if (v === null || v > 100) bad = true; else if (inp.value.trim() !== '') commission[inp.dataset.ch] = v; });
+    if (bad) { toast('Commission must be a % between 0 and 100'); return; }
+    var deliveryDays = [].map.call(root.querySelectorAll('input.ddw:checked'), function(c){ return +c.value; });
+    var next = Object.assign({}, settings, { steps: editSteps, wagesFlagPct: f === null ? 35 : f, leftoverNote: document.getElementById('lo').value,
+      commission: commission, deliveryDays: deliveryDays });
     track(sb.from('money_settings').update({ data: next, updated_at: new Date().toISOString() }).eq('id', 1)).then(function(){
       settings = next; editSteps = null; toast('Settings saved'); render(); }, function(){ toast('Couldn\'t save. Try again.'); });
   };
@@ -369,7 +394,7 @@ function signInForm(msg, ok, mode){
 function loadData(){
   return Promise.all([
     sb.from('money_settings').select('data').eq('id', 1).single(),
-    sb.from('money_days').select('day,card,cash,delivery,note,source,synced_at,delivery_synced_at,till_card,yetipay_card,card_tips,card_typed,cash_typed,delivery_typed'),
+    sb.from('money_days').select('day,card,cash,delivery,delivery_channels,note,source,synced_at,delivery_synced_at,till_card,yetipay_card,card_tips,card_typed,cash_typed,delivery_typed'),
     sb.from('money_weeks').select('week_start,data')
   ]).then(function(res){
     res.forEach(function(x){ if (x.error) throw x.error; });

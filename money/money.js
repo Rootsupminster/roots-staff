@@ -36,6 +36,8 @@ var SB_KEY = 'sb_publishable_xOqrqL8x9zRexvIXeUZORg_NVw4vOMM';
 // Same storage key as the manager app, so signing in there signs you in here too.
 // VIEW = read-only page (e.g. Jodie's link): own sign-in, nothing can be changed.
 var VIEW = window.MONEY_MODE === 'view';
+// RO = nothing can be changed. On the separate page it depends on the login: view-only or able to edit.
+var RO = VIEW;
 var sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: VIEW ? 'roots-money-view-auth' : 'roots-manager-auth' } });
 var root = document.getElementById('root');
 var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -57,7 +59,7 @@ function numIn(v){ v = String(v || '').replace(/[£,\s]/g, ''); if (v === '') re
 function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.className = 'on'; clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = ''; }, 2400); }
 function fmtIn(n){ return n ? (+n).toFixed(2) : ''; }
 
-function field(attrs, v){ return VIEW ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00">'; }
+function field(attrs, v){ return RO ? '<b>' + (v ? money(+v) : '—') + '</b>' : '<input class="m" inputmode="decimal" ' + attrs + ' value="' + fmtIn(v) + '" placeholder="0.00">'; }
 function mismatch(x){
   if (x.till_card == null || x.yetipay_card == null || Math.abs(x.till_card - x.yetipay_card) < 1) return '';
   return '<div class="hint warnline">Card doesn\'t match: till ' + money(+x.till_card) + ', Yetipay ' + money(+x.yetipay_card) + '</div>';
@@ -101,7 +103,7 @@ function lockSteps(ws){ var w = weeks[ws] || (weeks[ws] = { week_start: ws, data
 function shell(inner){
   root.innerHTML =
     '<div class="top"><div class="brand"><img src="../logo.png" alt="Roots"><div class="sub">Money</div></div>' +
-    '<div class="tabs">' + [['week','This week'],['history','History']].concat(VIEW ? [] : [['settings','Settings']]).map(function(t){
+    '<div class="tabs">' + [['week','This week'],['history','History']].concat(RO ? [] : [['settings','Settings']]).map(function(t){
       return '<button data-v="' + t[0] + '" class="' + (view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
     '<div class="spacer"></div><span id="st" class="status"></span>' +
     (VIEW ? '' : '<a class="btn small" href="../manage/">Rota</a>') + '<button class="btn small" id="out">Sign out</button></div>' +
@@ -140,12 +142,12 @@ function renderWeek(){
 
   // Takings
   var synced = dlist.map(function(d){ var x = days[d]; return x && x.source === 'goepos' && x.synced_at ? x.synced_at : ''; }).sort().pop();
-  var syncTxt = synced ? 'Till figures updated ' + syncTime(synced) : (VIEW ? 'From the till' : 'Filled in from the till through the day');
+  var syncTxt = synced ? 'Till figures updated ' + syncTime(synced) : (RO ? 'From the till' : 'Filled in from the till through the day');
   h += '<div class="card"><h2>1. Till takings <span class="r">' + syncTxt + '</span></h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Total</th></tr></thead><tbody>';
   var tc = 0, tk = 0;
   dlist.forEach(function(d){
     var x = days[d] || {}, card = +x.card || 0, cash = +x.cash || 0; tc += card; tk += cash;
-    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !VIEW ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + '</td>' +
+    h += '<tr class="' + (d === t ? 'today' : '') + '"><td><b>' + DOWL[parseD(d).getDay()] + '</b> <span class="hint">' + nice(d) + '</span>' + (x.source === 'goepos' ? ' <span class="pill till" title="Filled in automatically">' + (x.yetipay_card != null ? 'Till + Yetipay' : 'Till') + '</span>' : (x.card || x.cash) && !RO ? ' <span class="pill wait" title="Typed in by hand. Clear both boxes to go back to the till figure.">Typed</span>' : '') + mismatch(x) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="card" aria-label="Card ' + d + '"', card) + '</td>' +
       '<td class="n">' + field('data-day="' + d + '" data-f="cash" aria-label="Cash ' + d + '"', cash) + '</td>' +
       '<td class="n" data-tot="' + d + '">' + money(card + cash) + '</td></tr>';
@@ -165,8 +167,8 @@ function renderWeek(){
     '</div></div>';
 
   // Transfers
-  h += '<div class="card"><h2>3. Monday transfers <span class="r">' + (VIEW ? 'Ticked off as they\'re sent' : locked ? 'Amounts locked for this week · <button class="btn small noprint" id="relock">Use latest settings</button>' : 'Tick each one when it\'s sent') + '</span></h2>';
-  if (!c.takings) h += '<div class="body hint">' + (VIEW ? 'No takings entered for this week yet.' : 'Enter the till takings above and the transfers will appear here.') + '</div>';
+  h += '<div class="card"><h2>3. Monday transfers <span class="r">' + (RO ? 'Ticked off as they\'re sent' : locked ? 'Amounts locked for this week · <button class="btn small noprint" id="relock">Use latest settings</button>' : 'Tick each one when it\'s sent') + '</span></h2>';
+  if (!c.takings) h += '<div class="body hint">' + (RO ? 'No takings entered for this week yet.' : 'Enter the till takings above and the transfers will appear here.') + '</div>';
   else {
     h += '<div class="scroll"><table class="steps"><thead><tr><th>#</th><th>Transfer</th><th class="how">How</th><th class="n">Send</th><th class="dest">To</th><th class="st"></th><th class="noprint">Done</th></tr></thead><tbody>';
     c.rows.forEach(function(r, i){
@@ -176,7 +178,7 @@ function renderWeek(){
       var needs = (s.kind === 'wages' || s.kind === 'paye') && !w.wagesCost && !w.wagesContract ? ' <span class="pill wait">Enter wages</span>' : '';
       h += '<tr class="' + (done ? 'done ' : '') + (r.status === 'part' ? 'part' : r.status === 'wait' ? 'wait' : '') + '"><td>' + (i + 1) + '</td><td><b>' + esc(s.name) + '</b>' + needs + '<div class="hint mdest">→ ' + esc(s.dest) + '</div></td><td class="how">' + esc(how) + '</td>' +
         '<td class="n amt"><b>' + money(r.pay) + '</b>' + (r.status !== 'paid' ? '<div class="hint">of ' + money(r.amount) + '</div>' : '') + (pill ? '<div class="mpill">' + pill + '</div>' : '') + '</td><td class="dest">' + esc(s.dest) + '</td><td class="st">' + pill + '</td>' +
-        '<td class="noprint">' + (r.pay > 0 && VIEW ? (done ? '<span class="pill paid">Sent</span>' : '<span class="pill wait">Not yet</span>') : '') + (r.pay > 0 && !VIEW ? '<input type="checkbox" class="chk" data-done="' + esc(s.id) + '"' + (done ? ' checked' : '') + ' aria-label="Mark ' + esc(s.name) + ' as sent">' : '') + '</td></tr>';
+        '<td class="noprint">' + (r.pay > 0 && RO ? (done ? '<span class="pill paid">Sent</span>' : '<span class="pill wait">Not yet</span>') : '') + (r.pay > 0 && !RO ? '<input type="checkbox" class="chk" data-done="' + esc(s.id) + '"' + (done ? ' checked' : '') + ' aria-label="Mark ' + esc(s.name) + ' as sent">' : '') + '</td></tr>';
     });
     h += '<tr class="tot"><td></td><td>Left over</td><td class="how"></td><td class="n">' + money(c.leftover) + '</td><td colspan="3" class="hint dest" style="font-weight:400">' + (c.leftover > 0 ? esc(settings.leftoverNote || '') : '') + '</td></tr>';
     h += '</tbody></table></div>';
@@ -369,7 +371,12 @@ function loadData(){
 }
 // View-only page: pick up new figures every 2 minutes and whenever the app is reopened.
 function startAutoRefresh(){
-  function refresh(){ if (document.visibilityState !== 'visible') return; loadData().then(render, function(){}); }
+  function refresh(){
+    if (document.visibilityState !== 'visible' || saving) return;
+    var a = document.activeElement; if (a && /INPUT|SELECT/.test(a.tagName)) return;
+    if (view === 'settings') return;
+    loadData().then(render, function(){});
+  }
   setInterval(refresh, 120000);
   document.addEventListener('visibilitychange', refresh);
 }
@@ -386,12 +393,15 @@ function boot(){
         document.getElementById('so').onclick = function(){ sb.auth.signOut().then(function(){ location.reload(); }); };
         return;
       }
-      return loadData().then(function(){
+      return (VIEW ? sb.rpc('money_allowed') : Promise.resolve({ data: true })).then(function(e){
+        RO = !(e && e.data === true);
+        return loadData();
+      }).then(function(){
         var t = today(), dow = parseD(t).getDay();
         // On Monday and Tuesday open last week (the one being transferred); otherwise this week.
         weekStart = mondayOf(t); if (dow === 1 || dow === 2) weekStart = addDays(weekStart, -7);
         render();
-        if (VIEW) startAutoRefresh();
+        startAutoRefresh();
       });
     });
   }).catch(function(err){

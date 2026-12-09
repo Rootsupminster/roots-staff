@@ -139,13 +139,27 @@ def read_weeks(email: str, password: str, weeks: int = 2) -> dict[str, list[dict
                 raise ImportError_("Deliverect sign-in failed: check the DELIVERECT_EMAIL and DELIVERECT_PASSWORD secrets"
                                    f" ({where(page)})") from None
 
-            if "/dashboard/orders" not in page.url:
-                page.goto(ORDERS_URL, wait_until="domcontentloaded")
+            # Straight after sign-in Deliverect may bounce to its own landing page
+            # (/orders/), sometimes after we've already asked for Analytics.
+            # Let it settle, then go to Analytics > Orders, retrying a few times.
             date_box = page.locator(".week-selector__date")
-            try:
-                date_box.wait_for(timeout=60_000)
-            except Exception:
-                raise ImportError_(f"Deliverect's Orders analytics didn't open ({where(page)})") from None
+            opened = False
+            for attempt in range(4):
+                try:
+                    page.wait_for_load_state("networkidle", timeout=15_000)
+                except Exception:
+                    pass
+                page.wait_for_timeout(2000)
+                if "/dashboard/orders" not in page.url:
+                    page.goto(ORDERS_URL, wait_until="domcontentloaded")
+                try:
+                    date_box.wait_for(timeout=20_000)
+                    opened = True
+                    break
+                except Exception:
+                    continue
+            if not opened:
+                raise ImportError_(f"Deliverect's Orders analytics didn't open ({where(page)})")
             date_box.scroll_into_view_if_needed()
 
             page.wait_for_timeout(1500)

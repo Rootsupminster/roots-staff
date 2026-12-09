@@ -4,13 +4,18 @@
 'use strict';
 const SB_URL = 'https://vvhrtizoncwbuynbrczg.supabase.co';
 const SB_KEY = 'sb_publishable_xOqrqL8x9zRexvIXeUZORg_NVw4vOMM';
-const TOKEN_KEY = 'roots-checks-token';
-const MODE_KEY = 'roots-checks-mode';
-// The rota app on this same site keeps its sign-in under 'token' and 'me' (JSON). Share it both ways.
-const rotaGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-const rotaSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+// Shared iPad (/checks-ipad/): checks only, no rota or clock-in. Each person signs in with
+// their PIN, taps Done when finished, and it signs itself out after a few idle minutes.
+const KIOSK = window.CHECKS_KIOSK === true;
+const KIOSK_IDLE_MS = 3 * 60 * 1000;
+const TOKEN_KEY = KIOSK ? 'roots-checks-ipad-token' : 'roots-checks-token';
+const MODE_KEY = KIOSK ? 'roots-checks-ipad-mode' : 'roots-checks-mode';
+// The rota app on this same site keeps its sign-in under 'token' and 'me' (JSON). Share it both ways
+// (not on the shared iPad, which keeps its own separate sign-in).
+const rotaGet = k => { if (KIOSK) return null; try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const rotaSet = (k, v) => { if (KIOSK) return; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 const BUCKET = 'roots-docs';
-const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'roots-manager-auth' } });
+const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: KIOSK ? 'roots-checks-ipad-auth' : 'roots-manager-auth' } });
 
 const FOLDERS = ['Pest control', 'Gas safety', 'Electrical & PAT testing', 'Fire safety', 'Extraction & ventilation', 'Water & legionella',
   'HACCP & food safety', 'Allergens', 'Risk assessments', 'Training certificates', 'Insurance & licences', 'Previous records (Leafe)', 'Other'];
@@ -94,7 +99,11 @@ async function route() {
 
 function shell(title, body, tab, opts = {}) {
   const me = S.boot && S.boot.me;
-  const nav = S.mode === 'manager'
+  const nav = KIOSK
+    ? (S.mode === 'manager'
+      ? [['home', '✓', 'Checks', '#/'], ['dash', '▤', 'Overview', '#/dash'], ['records', '☰', 'Records', '#/records'], ['docs', '▣', 'Documents', '#/docs'], ['setup', '⚙︎', 'Setup', '#/setup'], ['me', '✓', 'Done', 'signout']]
+      : [['home', '✓', 'Checks', '#/'], ['today-log', '☰', 'Today', '#/today-log'], ['docs', '▣', 'Documents', '#/docs'], ['me', '✓', 'Done', 'signout']])
+    : S.mode === 'manager'
     ? [['home', '✓', 'Checks', '#/'], ['dash', '▤', 'Overview', '#/dash'], ['records', '☰', 'Records', '#/records'], ['docs', '▣', 'Documents', '#/docs'], ['setup', '⚙︎', 'Setup', '#/setup'], ['rota', '▦', 'Rota', 'rota']]
     : [['home', '✓', 'Checks', '#/'], ['today-log', '☰', 'Today', '#/today-log'], ['docs', '▣', 'Documents', '#/docs'], ['rota', '▦', 'Rota', 'rota'], ['me', '◯', 'Sign out', 'signout']];
   return '<header class="top">' + (opts.back ? '<button class="back" data-back="' + esc(opts.back) + '" aria-label="Back">‹</button><h1>' + esc(title) + '</h1>'
@@ -192,7 +201,21 @@ function showManagerLogin() {
     catch (x) { err.textContent = 'This login isn’t set up as a manager.'; await sb.auth.signOut(); }
   };
 }
-async function askSignOut() { if (await confirmSheet('Sign out?', 'This signs you out of the rota too. You’ll need your PIN to sign back in.', 'Sign out')) signOut(); }
+async function askSignOut() {
+  if (KIOSK) { await signOut(); toast('Done. Next person can sign in.'); return; }
+  if (await confirmSheet('Sign out?', 'This signs you out of the rota too. You’ll need your PIN to sign back in.', 'Sign out')) signOut();
+}
+// Shared iPad: sign out after a few minutes without a tap, so the next person starts fresh.
+if (KIOSK) {
+  let idleTimer = null;
+  const poke = () => {
+    clearTimeout(idleTimer); idleTimer = null;
+    if (S.mode) idleTimer = setTimeout(() => { idleTimer = null; if (S.mode) { signOut(); toast('Signed out after a few quiet minutes'); } }, KIOSK_IDLE_MS);
+  };
+  ['pointerdown', 'keydown', 'input', 'scroll'].forEach(t => document.addEventListener(t, poke, { passive: true, capture: true }));
+  window.addEventListener('hashchange', poke);
+  setInterval(() => { if (S.mode && !idleTimer) poke(); }, 15000);
+}
 async function signOut(expired) {
   if (S.mode === 'staff' && S.token && !expired) { try { await sb.rpc('rota_logout', { p_token: S.token }); } catch (e) { } }
   if (S.mode === 'manager') await sb.auth.signOut();

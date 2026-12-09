@@ -91,7 +91,11 @@ def sign_in(page, email: str, password: str, secret: str) -> None:
         page.get_by_role("button", name=re.compile(r"^(continue|next)$", re.I)).first.click()
         pw.wait_for(timeout=30_000)
     pw.fill(password)
-    page.get_by_role("button", name=re.compile(r"^(log ?in|sign ?in|continue)$", re.I)).first.click()
+    submit = page.locator("#kc-login, button[type=submit], input[type=submit]").first
+    if submit.count():
+        submit.click()
+    else:
+        pw.press("Enter")
 
     # Either we land in Partner Hub, or it asks for an authenticator code.
     code_box = page.locator("input[name=otp], #otp, input[name=totp], input[autocomplete=one-time-code], "
@@ -157,7 +161,7 @@ def read_invoices(email: str, password: str, secret: str, weeks: int = 4) -> lis
 def page_message(page) -> str:
     """Any error message or field labels on the page, without logins or numbers, to help fix sign-in."""
     try:
-        bits = page.locator(".alert, [role=alert], .kc-feedback-text, #input-error, label").all_inner_texts()[:6]
+        bits = page.locator(".alert, [role=alert], .kc-feedback-text, #input-error, [id*=error], [class*=error], label, button").all_inner_texts()[:10]
         txt = " / ".join(b.strip()[:60] for b in bits if b.strip())
         return f"; page says: {safe_reason(Exception(txt))}" if txt else ""
     except Exception:

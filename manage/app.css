@@ -253,3 +253,4 @@ body.names-free .c.first{position:static}
   .c.first>div:not(.staffcell):not(.lbl):not(.row-l){font-size:11px}
   .c.first>div b{font-size:12px}
 }
+.used.warn{color:#b45309;font-weight:700}

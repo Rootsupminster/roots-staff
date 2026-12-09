@@ -187,7 +187,7 @@ function renderTimes(){
   var toApprove=weekEntries.filter(function(e){return e.outAt&&!e.approved;}).length;
   var issues=0;
   var h=headerHtml();
-  h+='<div class="toolbar"><div class="weeknav"><button data-act="prev" title="Previous week">‹</button><div class="range">'+rangeTxt(days)+'</div><button data-act="next" title="Next week">›</button></div>'+
+  h+='<div class="toolbar"><div class="weeknav"><button data-act="prev" title="Previous week">‹</button><div class="range">'+rangeTxt(days)+'</div><button data-act="next" title="Next week">›</button></div>'+pinBtn()+
     '<button class="btn" data-act="today">This week</button><div class="spacer"></div>'+
     '<button class="btn" data-act="tadd" data-date="'+(days.indexOf(today)>-1?today:days[0])+'" data-staff="">+ Add time</button>'+
     '<button class="btn" data-act="approveweek"'+(toApprove?'':' disabled')+'>✓ Approve week'+(toApprove?' ('+toApprove+')':'')+'</button>'+
@@ -427,7 +427,7 @@ function enterKiosk(){try{localStorage.setItem(KIOSK_KEY,'1');}catch(_){}view='c
 
 function nav(){syncWatch();setHash();render();}
 function render(){
-  document.body.className=view==='clock'?'kiosk-mode':'';
+  document.body.className=(view==='clock'?'kiosk-mode':'')+(namesPinned()?'':' names-free');
   if(view==='clock')return renderKiosk();
   if(view==='times')return renderTimes();
   if(view==='staff')return renderStaff();
@@ -506,7 +506,7 @@ function renderRota(){
   function varBadge(v){if(v==null)return '';var over=v>0.005;return '<span class="var '+(over?'over':'under')+'">'+(over?'↑ +':'↓ −')+money(Math.abs(v))+'</span>';}
 
   var h=headerHtml();
-  h+='<div class="toolbar"><div class="weeknav"><button data-act="prev" title="Previous week">‹</button><div class="range">'+range+'</div><button data-act="next" title="Next week">›</button></div>'+
+  h+='<div class="toolbar"><div class="weeknav"><button data-act="prev" title="Previous week">‹</button><div class="range">'+range+'</div><button data-act="next" title="Next week">›</button></div>'+pinBtn()+
     '<button class="btn" data-act="today">This week</button><div class="spacer"></div>'+
     '<button class="btn" data-act="addstaff">+ Add staff</button>'+
     '<details class="menu"><summary class="btn">Week tools ▾</summary><div class="pop">'+
@@ -788,6 +788,7 @@ document.addEventListener('click',function(e){
     case 'view-rota':view='rota';nav();break;
     case 'view-times':view='times';nav();break;
     case 'view-staff':view='staff';nav();break;
+    case 'pinnames':try{localStorage.setItem('roots-pin-names',namesPinned()?'0':'1');}catch(_){}applyPin();render();break;
     case 'signout':if(dirty&&!confirm0())break;sb.auth.signOut().then(function(){try{localStorage.removeItem(KIOSK_KEY);}catch(_){}location.replace(location.pathname);});break;
     case 'view-clock':if(dirty){toast('Save your changes first');break;}enterKiosk();break;
     case 'view-checks':if(dirty){toast('Save your changes first');break;}location.href='../checks/#/dash';break;
@@ -820,6 +821,9 @@ document.addEventListener('keydown',function(e){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}
 });
 window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue='';}});
+function namesPinned(){try{return localStorage.getItem('roots-pin-names')!=='0';}catch(e){return true;}}
+function applyPin(){document.body.classList.toggle('names-free',!namesPinned());}
+function pinBtn(){return '<button class="btn pinbtn" data-act="pinnames" title="Keep the names column fixed on the left, or let it scroll away for more room">'+(namesPinned()?'📌 Names pinned':'↔ Names scroll')+'</button>';}
 function confirm0(){toast('Save your changes first');return false;}
 function hashFor(){return view==='clock'?'#clock':view==='staff'?'#staff':(view==='times'?'#t':'#w')+viewStart.replace(/-/g,'');}
 function setHash(){var hsh=hashFor();if(location.hash===hsh)return;try{history.replaceState(null,'',hsh);}catch(e){try{location.hash=hsh;}catch(_){}}}
@@ -838,7 +842,7 @@ window.addEventListener('hashchange',function(){var v=hashView(),w=hashWeek();va
   if(w&&w!==viewStart){viewStart=w;ch=true;}if(ch){syncWatch();render();}});
 function kioskLocked(){var f=false;try{f=localStorage.getItem(KIOSK_KEY)==='1';}catch(_){}return f&&!!clk().managerPin;}
 ['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,kioskIdle,true);});
-db=makeDb(sb);dbState='wait';syncWatch();render();setStatus();
+applyPin();db=makeDb(sb);dbState='wait';syncWatch();render();setStatus();
 // Owner-only link to the money page; the database decides who gets it.
 sb.rpc('money_allowed').then(function(r){if(r&&r.data===true){canMoney=true;render();setStatus();}},function(){});
 downloadsApi={save:function(o){try{var blob=new Blob([o.data],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);return Promise.resolve();}catch(e){return Promise.reject(e);}}};

@@ -214,3 +214,18 @@ h4.sec{margin:16px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing
 .signin .msg.ok{color:#1f7a3f}
 .signin .lnk{background:none;border:0;color:#8f3f12;font-weight:700;padding:10px 0 0;cursor:pointer;font-size:14px}
 .loading{min-height:100vh;display:flex;align-items:center;justify-content:center;color:#6b7785}
+
+/* rota on phones: slimmer name column; option to let names scroll away */
+body.names-free .c.first{position:static}
+@media (max-width:700px){
+  .grid{grid-template-columns:112px repeat(7,minmax(132px,1fr));min-width:1036px}
+  .c{padding:8px 8px}
+  .c.first .av{display:none}
+  .c.first .staffcell{gap:0}
+  .c.first .big,.c.first .sname{font-size:13px!important;line-height:1.2;overflow-wrap:anywhere}
+  .c.first .smeta,.c.first .used,.c.first .lbl{font-size:11px}
+  .c.first .smeta span{display:none}
+  .c.first .row-l{flex-wrap:wrap;gap:4px}
+  .c.first .big{white-space:nowrap}
+  .pinbtn{padding:6px 10px;font-size:13px}
+}

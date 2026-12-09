@@ -195,7 +195,8 @@ def main() -> int:
         if not os.environ.get("DELIVERECT_EMAIL"):
             print("Deliverect: not set up yet (no DELIVERECT_EMAIL secret). Skipped.")
             return 0
-        today = datetime.now(LONDON).date()
+        today = (date.fromisoformat(os.environ["REPORT_DATE"]) if os.environ.get("REPORT_DATE")
+                 else datetime.now(LONDON).date())  # REPORT_DATE back-fills (within the last ~2 weeks)
         by_channel = read_weeks(os.environ["DELIVERECT_EMAIL"].strip(), os.environ["DELIVERECT_PASSWORD"])
         wanted = [today - timedelta(days=1), today]
         per_day: dict[date, dict[str, float]] = {d: {} for d in wanted}

@@ -65,6 +65,7 @@ jobs:
         env:
           DELIVERECT_EMAIL: ${{ secrets.DELIVERECT_EMAIL }}
           DELIVERECT_PASSWORD: ${{ secrets.DELIVERECT_PASSWORD }}
+          REPORT_DATE: ${{ inputs.report_date }}
           MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python deliverect_sales.py

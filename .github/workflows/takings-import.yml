@@ -77,3 +77,12 @@ jobs:
           MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python deliveroo_payouts.py
+      - name: Just Eat payouts (sets Just Eat's commission %)
+        if: success() || failure()
+        env:
+          JUSTEAT_EMAIL: ${{ secrets.JUSTEAT_EMAIL }}
+          JUSTEAT_PASSWORD: ${{ secrets.JUSTEAT_PASSWORD }}
+          JUSTEAT_TOTP_SECRET: ${{ secrets.JUSTEAT_TOTP_SECRET }}
+          MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+        run: python justeat_payouts.py

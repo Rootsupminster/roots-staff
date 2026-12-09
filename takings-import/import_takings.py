@@ -237,7 +237,7 @@ def safe_reason(exc: Exception) -> str:
     """First line of an error, with logins and numbers removed, for the public log."""
     line = (str(exc).strip().splitlines() or [""])[0]
     for name in ("GOEPOS_EMAIL", "GOEPOS_PASSWORD", "YETIPAY_EMAIL", "YETIPAY_PASSWORD",
-                 "DELIVERECT_EMAIL", "DELIVERECT_PASSWORD", "DELIVEROO_EMAIL", "DELIVEROO_PASSWORD", "MONEY_IMPORT_KEY"):
+                 "DELIVERECT_EMAIL", "DELIVERECT_PASSWORD", "DELIVEROO_EMAIL", "DELIVEROO_PASSWORD", "JUSTEAT_EMAIL", "JUSTEAT_PASSWORD", "JUSTEAT_TOTP_SECRET", "MONEY_IMPORT_KEY"):
         v = os.environ.get(name, "").strip()
         if v:
             line = line.replace(v, "***")

@@ -318,7 +318,7 @@ async function showRota(){
   if(S.view==='grid'){
     let ppl=(r.people||[]).slice();
     if(S.mode==='me')ppl=ppl.filter(p=>p.id===S.me.id);
-    else{const mine=ppl.find(p=>p.id===S.me.id);ppl=ppl.filter(p=>p.id!==S.me.id);ppl.sort((a,b)=>{const ca=shifts.some(x=>x.staff===a.id),cb=shifts.some(x=>x.staff===b.id);return (cb-ca)||a.name.localeCompare(b.name);});if(mine)ppl.unshift(mine);}
+    else{const top={chef:0,pizza:1},ri={};(r.roles||[]).forEach((x,i)=>{ri[x.id]=i;});const g=p=>p.role in top?top[p.role]:2;const mine=ppl.find(p=>p.id===S.me.id);ppl=ppl.filter(p=>p.id!==S.me.id);ppl.sort((a,b)=>g(a)-g(b)||(g(a)===2?(ri[a.role]??99)-(ri[b.role]??99):0)||a.name.localeCompare(b.name));if(mine)ppl.unshift(mine);}
     h+='<div class="gwrap"><div class="grid"><div class="gc first head corner">Staff</div>';
     days.forEach(d=>{const dd=parse(d),oh=(r.hours||{})[String(dd.getDay())]||{};
       h+='<div class="gc head'+(d===t?' td':'')+'"><b>'+dd.getDate()+'</b><span class="dw">'+DOWL[dd.getDay()]+'</span><div class="oh">'+(oh.open&&oh.close?'Open '+esc(oh.open)+'–'+esc(oh.close):'Closed')+'</div></div>';});

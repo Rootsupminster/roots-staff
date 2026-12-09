@@ -21,6 +21,10 @@ function weekStartFor(s){var d=parseD(s);var diff=(d.getDay()-(+state.settings.w
 function weekDays(){var a=[];for(var i=0;i<7;i++)a.push(addDays(viewStart,i));return a;}
 function toMin(t){var p=String(t||'0:0').split(':').map(Number);return p[0]*60+(p[1]||0);}
 function shiftHours(s){if(s.type==='leave')return 0;var d=toMin(s.end)-toMin(s.start);if(d<=0)d+=1440;d-=num(s.breakMin);return Math.max(0,d)/60;}
+/* Rota order: Roots chefs, then pizza chefs, then everyone else (by role, then name). */
+function rotaOrder(list){var top={chef:0,pizza:1},ri={};(state.roles||[]).forEach(function(r,i){ri[r.id]=i;});
+  function g(p){return p.role in top?top[p.role]:2;}
+  return list.slice().sort(function(a,b){return g(a)-g(b)||(g(a)===2?(ri[a.role]==null?99:ri[a.role])-(ri[b.role]==null?99:ri[b.role]):0)||a.name.localeCompare(b.name);});}
 function person(id){for(var i=0;i<state.staff.length;i++)if(state.staff[i].id===id)return state.staff[i];return null;}
 function role(id){for(var i=0;i<state.roles.length;i++)if(state.roles[i].id===id)return state.roles[i];return {id:id,name:id||'—',color:'#999'};}
 function openHours(dow){var h=(state.settings.hours||{})[dow];return h&&h.open&&h.close?h:null;}
@@ -208,7 +212,7 @@ function renderTimes(){
   days.forEach(function(d,i){h+='<div class="c hc'+tcls(d)+'"><span class="big">'+hm(wk[i].hours)+'</span><span class="big">'+money(wk[i].cost)+'</span></div>';});
   h+='<div class="c first hc muted2"><div class="lbl">Rota hours / cost</div><span>'+hm(tot.rh)+' · '+money(tot.rc)+'</span><div class="used">'+(tot.wh-tot.rh>=0?'+':'−')+hm(Math.abs(tot.wh-tot.rh))+' vs rota</div></div>';
   days.forEach(function(d,i){var df=wk[i].hours-rs[i].hours;h+='<div class="c hc muted2'+tcls(d)+'"><span>'+hm(rs[i].hours)+' · '+money(rs[i].cost)+'</span>'+(wk[i].count?'<div class="used">'+(df>=0?'+':'−')+hm(Math.abs(df))+' vs rota</div>':'')+'</div>';});
-  state.staff.forEach(function(p){
+  rotaOrder(state.staff).forEach(function(p){
     var wh=0,wc=0,rh=0,n=0,flagged=0;
     days.forEach(function(d){entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);wh+=x.hours;wc+=x.cost;n++;if(x.flags.length)flagged++;});workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});flagged+=ready?missedShifts(d,p.id).length:0;});
     issues+=flagged;
@@ -535,7 +539,7 @@ function renderRota(){
     '<label><span>Forecast</span><input inputmode="decimal" data-rev="forecast" data-date="'+d+'" value="'+(s.forecast||'')+'" placeholder="£"'+(readOnly?' disabled':'')+'></label>'+
     (tillDay(d)?tillNote(d):(s.used>0?'<div class="used">Using '+(s.usedActual?'actual':'forecast')+'</div>':''))+'</div>';});
   // staff
-  state.staff.forEach(function(p){
+  rotaOrder(state.staff).forEach(function(p){
     var w=staffWeek(p,days);
     var limits=[];if(p.minH!==''&&p.minH!=null&&num(p.minH)>0)limits.push('min '+num(p.minH)+'h');if(p.maxH!==''&&p.maxH!=null)limits.push('max '+num(p.maxH)+'h');
     if(p.minDays!==''&&p.minDays!=null&&num(p.minDays)>0)limits.push(num(p.minDays)+(p.maxDays!==''&&p.maxDays!=null&&num(p.maxDays)!==num(p.minDays)?'–'+num(p.maxDays):'')+' days');

@@ -531,9 +531,9 @@ function renderRota(){
   // revenue
   h+='<div class="c first"><div class="lbl">Takings</div><div style="margin-top:6px">Actual <b>'+money(tot.actual)+'</b></div><div style="margin-top:4px">Forecast <b>'+money(tot.forecast)+'</b></div></div>';
   st.forEach(function(s,i){var d=days[i];h+='<div class="c rev'+tcls(d)+'">'+
-    '<label><span>Actual</span><input class="act" inputmode="decimal" data-rev="actual" data-date="'+d+'" value="'+(s.actual||'')+'" placeholder="£ from till"'+(readOnly?' disabled':'')+'></label>'+
+    '<label><span>Actual</span><input class="act" inputmode="decimal" data-rev="actual" data-date="'+d+'" value="'+(s.actual||'')+'" placeholder="£ from till"'+((readOnly||tillDay(d))?' disabled':'')+(tillDay(d)?' title="From the till (GoEPOS, Yetipay and deliveries), updated automatically"':'')+'></label>'+
     '<label><span>Forecast</span><input inputmode="decimal" data-rev="forecast" data-date="'+d+'" value="'+(s.forecast||'')+'" placeholder="£"'+(readOnly?' disabled':'')+'></label>'+
-    (s.used>0?'<div class="used">Using '+(s.usedActual?'actual':'forecast')+'</div>':'')+'</div>';});
+    (tillDay(d)?'<div class="used">✓ From the till</div>':(s.used>0?'<div class="used">Using '+(s.usedActual?'actual':'forecast')+'</div>':''))+'</div>';});
   // staff
   state.staff.forEach(function(p){
     var w=staffWeek(p,days);
@@ -825,6 +825,7 @@ function namesPinned(){try{return localStorage.getItem('roots-pin-names')!=='0';
 function applyPin(){document.body.classList.toggle('names-free',!namesPinned());}
 function pinBtn(){return '<button class="btn pinbtn" data-act="pinnames" title="Keep the names column fixed on the left, or let it scroll away for more room">'+(namesPinned()?'📌 Names pinned':'↔ Names scroll')+'</button>';}
 function nameHtml(n){var p=String(n||'').trim().split(/\s+/);return '<span class="fn">'+esc(p[0]||'')+'</span>'+(p.length>1?'<span class="ln"> '+esc(p.slice(1).join(' '))+'</span>':'');}
+function tillDay(d){var r=(state.revenue||{})[d];return !!(r&&r.till);}
 function confirm0(){toast('Save your changes first');return false;}
 function hashFor(){return view==='clock'?'#clock':view==='staff'?'#staff':(view==='times'?'#t':'#w')+viewStart.replace(/-/g,'');}
 function setHash(){var hsh=hashFor();if(location.hash===hsh)return;try{history.replaceState(null,'',hsh);}catch(e){try{location.hash=hsh;}catch(_){}}}

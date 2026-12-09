@@ -229,3 +229,27 @@ body.names-free .c.first{position:static}
   .c.first .big{white-space:nowrap}
   .pinbtn{padding:6px 10px;font-size:13px}
 }
+
+/* phones: squeeze the names column further so more of the week fits */
+@media (max-width:700px){
+  .grid{grid-template-columns:76px repeat(7,minmax(112px,1fr));min-width:860px}
+  .c{padding:6px 6px}
+  .c.first{padding:6px 5px}
+  .c.first .ln{display:none}
+  .c.first .big,.c.first .sname{font-size:12px!important}
+  .c.first .smeta,.c.first .used,.c.first .lbl{font-size:10px;letter-spacing:0}
+  .c.first .smeta+.smeta,.c.first .used{display:none}
+  .c.first .smeta.warn{display:block}
+  .c.first .row-l .big{font-size:13px}
+  .c.first.headcell .big{font-size:12px;white-space:normal}
+  .c.first .badge,.c.first [class*=var]{font-size:10px;padding:1px 4px}
+  .card{padding:4px 6px 4px 9px}
+  .card .t{font-size:13px}
+  .card .r{font-size:11px}
+  .dayhead{font-size:12px}
+  .dayhead b{font-size:19px;margin-right:4px}
+  .row-l{flex-wrap:wrap;row-gap:2px}
+  .c.first{overflow:hidden}
+  .c.first>div:not(.staffcell):not(.lbl):not(.row-l){font-size:11px}
+  .c.first>div b{font-size:12px}
+}

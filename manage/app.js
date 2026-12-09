@@ -213,7 +213,7 @@ function renderTimes(){
     days.forEach(function(d){entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);wh+=x.hours;wc+=x.cost;n++;if(x.flags.length)flagged++;});workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});flagged+=ready?missedShifts(d,p.id).length:0;});
     issues+=flagged;
     h+='<div class="c first"><div class="staffcell"><div class="av" style="box-shadow:inset 0 0 0 2px '+esc(role(p.role).color)+'">'+esc(initials(p.name))+'</div><div>'+
-      '<div class="big" style="font-size:15px">'+esc(p.name)+'</div>'+
+      '<div class="big" style="font-size:15px">'+nameHtml(p.name)+'</div>'+
       '<div class="smeta"><b>'+hm(wh)+'</b> worked of '+hm(rh)+' rota’d</div>'+
       '<div class="smeta">'+money(wc)+' · '+payTxt(p,days[0])+'</div>'+
       (flagged?'<div class="smeta warn">⚠ '+flagged+' to check</div>':'')+'</div></div></div>';
@@ -542,7 +542,7 @@ function renderRota(){
     else if(p.maxDays!==''&&p.maxDays!=null)limits.push('max '+num(p.maxDays)+' days');
     if(p.latestFinish)limits.push('finish by '+p.latestFinish);
     h+='<div class="c first"><div class="staffcell"><div class="av" style="box-shadow:inset 0 0 0 2px '+esc(role(p.role).color)+'">'+esc(initials(p.name))+'</div><div>'+
-      '<button class="sname" data-act="editstaff" data-id="'+p.id+'">'+esc(p.name)+'</button>'+
+      '<button class="sname" data-act="editstaff" data-id="'+p.id+'">'+nameHtml(p.name)+'</button>'+
       '<div class="smeta'+(w.warn.length?' warn':'')+'">'+hm(w.hours)+(limits.length?' <span style="font-weight:400;color:#6b7785">('+limits.join(', ')+')</span>':'')+(w.warn.length?'<br>⚠ '+esc(w.warn.join(' · ')):'')+'</div>'+
       '<div class="smeta">'+w.count+' shift'+(w.count===1?'':'s')+' ('+money(w.cost)+') · '+payTxt(p,days[0])+'</div>'+
       (p.notes?'<div class="smeta" style="color:#8a95a1">'+esc(p.notes)+'</div>':'')+'</div></div></div>';
@@ -824,6 +824,7 @@ window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();
 function namesPinned(){try{return localStorage.getItem('roots-pin-names')!=='0';}catch(e){return true;}}
 function applyPin(){document.body.classList.toggle('names-free',!namesPinned());}
 function pinBtn(){return '<button class="btn pinbtn" data-act="pinnames" title="Keep the names column fixed on the left, or let it scroll away for more room">'+(namesPinned()?'📌 Names pinned':'↔ Names scroll')+'</button>';}
+function nameHtml(n){var p=String(n||'').trim().split(/\s+/);return '<span class="fn">'+esc(p[0]||'')+'</span>'+(p.length>1?'<span class="ln"> '+esc(p.slice(1).join(' '))+'</span>':'');}
 function confirm0(){toast('Save your changes first');return false;}
 function hashFor(){return view==='clock'?'#clock':view==='staff'?'#staff':(view==='times'?'#t':'#w')+viewStart.replace(/-/g,'');}
 function setHash(){var hsh=hashFor();if(location.hash===hsh)return;try{history.replaceState(null,'',hsh);}catch(e){try{location.hash=hsh;}catch(_){}}}

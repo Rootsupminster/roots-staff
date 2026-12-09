@@ -69,3 +69,11 @@ jobs:
           MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python deliverect_sales.py
+      - name: Deliveroo payouts (sets Deliveroo's commission %)
+        if: success() || failure()
+        env:
+          DELIVEROO_EMAIL: ${{ secrets.DELIVEROO_EMAIL }}
+          DELIVEROO_PASSWORD: ${{ secrets.DELIVEROO_PASSWORD }}
+          MONEY_IMPORT_KEY: ${{ secrets.MONEY_IMPORT_KEY }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+        run: python deliveroo_payouts.py

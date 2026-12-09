@@ -65,8 +65,16 @@ DX_JS = r"""() => {
     async options(ctl) { dx.press(ctl); await dx.sleep(500);
       const names = [...document.querySelectorAll('.list-select-filter-item__option')].map(o => o.textContent.trim());
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await dx.sleep(200); return names; },
-    async pick(ctl, text) { dx.press(ctl); await dx.sleep(500);
-      const o = [...document.querySelectorAll('.list-select-filter-item__option')].find(o => o.textContent.trim() === text);
+    async pick(get, text) {
+      let o = null, ctl = null;
+      for (let t = 0; t < 6 && !o; t++) { // the list can be slow to fill on a fresh login
+        ctl = typeof get === 'function' ? get() : get;
+        if (!ctl || !ctl.isConnected) { await dx.sleep(1000); continue; }
+        dx.press(ctl);
+        for (let i = 0; i < 12 && !o; i++) { await dx.sleep(250);
+          o = [...document.querySelectorAll('.list-select-filter-item__option')].find(o => o.textContent.trim() === text); }
+        if (!o) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await dx.sleep(1000); }
+      }
       if (!o) return false; dx.press(o); await dx.sleep(300);
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await dx.sleep(200); return true; },
     read: """ + READ_WEEK_JS + r""",
@@ -81,7 +89,7 @@ DX_JS = r"""() => {
 # Runs inside the page: for each channel on its own, read this week and last week.
 CHANNEL_WEEKS_JS = r"""async (weeks) => {
   const dx = window.__dx;
-  if (!(await dx.pick(dx.viewCtl(), 'Revenue'))) throw new Error('Revenue view not found');
+  if (!(await dx.pick(() => dx.viewCtl(), 'Revenue'))) throw new Error('Revenue view not found (view box: ' + ((dx.viewCtl() || {}).textContent || 'missing') + ')');
   const channels = (await dx.options(dx.chCtl())).filter(n => n && !/^no options$/i.test(n));
   const out = {}; let current = null;
   for (const ch of channels) {

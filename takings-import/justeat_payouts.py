@@ -94,7 +94,8 @@ def sign_in(page, email: str, password: str, secret: str) -> None:
     page.get_by_role("button", name=re.compile(r"^(log ?in|sign ?in|continue)$", re.I)).first.click()
 
     # Either we land in Partner Hub, or it asks for an authenticator code.
-    code_box = page.locator("input[autocomplete=one-time-code], input[name*=code i], input[inputmode=numeric]").first
+    code_box = page.locator("input[name=otp], #otp, input[name=totp], input[autocomplete=one-time-code], "
+                            "input[name*=code i], input[inputmode=numeric]").first
     deadline = time.time() + 60
     while time.time() < deadline:
         if page.url.startswith(HUB) and "login" not in page.url:
@@ -114,7 +115,7 @@ def sign_in(page, email: str, password: str, secret: str) -> None:
                 raise ImportError_(f"Just Eat didn't accept the authenticator code ({where(page)})") from None
         page.wait_for_timeout(1000)
     raise ImportError_("Just Eat sign-in failed: check the JUSTEAT_EMAIL and JUSTEAT_PASSWORD secrets"
-                       f" ({where(page)})")
+                       f" ({where(page)}{page_message(page)})")
 
 
 def read_invoices(email: str, password: str, secret: str, weeks: int = 4) -> list[dict]:
@@ -151,6 +152,16 @@ def read_invoices(email: str, password: str, secret: str, weeks: int = 4) -> lis
     if not out:
         raise ImportError_("Couldn't read any weeks from Just Eat's invoices")
     return out
+
+
+def page_message(page) -> str:
+    """Any error message or field labels on the page, without logins or numbers, to help fix sign-in."""
+    try:
+        bits = page.locator(".alert, [role=alert], .kc-feedback-text, #input-error, label").all_inner_texts()[:6]
+        txt = " / ".join(b.strip()[:60] for b in bits if b.strip())
+        return f"; page says: {safe_reason(Exception(txt))}" if txt else ""
+    except Exception:
+        return ""
 
 
 def where(page) -> str:

@@ -6,7 +6,8 @@ name: Takings import
 # Times are UTC (London in winter; an hour earlier than London in summer).
 on:
   schedule:
-    - cron: "17 7,10,12,14,16,18,20,22 * * *"   # 7:17am catches yesterday's final total
+    - cron: "17 7 * * *"         # 7:17am catches yesterday's final total; also reads weekly payouts
+    - cron: "17 8-22 * * *"      # then every hour through the day
     - cron: "52 23 * * *"                       # after close
   workflow_dispatch:
     inputs:
@@ -70,7 +71,7 @@ jobs:
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python deliverect_sales.py
       - name: Deliveroo payouts (sets Deliveroo's commission %)
-        if: success() || failure()
+        if: (success() || failure()) && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 7 * * *')
         env:
           DELIVEROO_EMAIL: ${{ secrets.DELIVEROO_EMAIL }}
           DELIVEROO_PASSWORD: ${{ secrets.DELIVEROO_PASSWORD }}
@@ -78,7 +79,7 @@ jobs:
           DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
         run: python deliveroo_payouts.py
       - name: Just Eat payouts (sets Just Eat's commission %)
-        if: success() || failure()
+        if: (success() || failure()) && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 7 * * *')
         env:
           JUSTEAT_EMAIL: ${{ secrets.JUSTEAT_EMAIL }}
           JUSTEAT_PASSWORD: ${{ secrets.JUSTEAT_PASSWORD }}

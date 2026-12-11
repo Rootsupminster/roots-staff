@@ -772,6 +772,18 @@ function reloadState(force){
     state=r.state;stateVersion=r.version;dirty=false;ensureClock();closeModal();render();setStatus();
     if(r.updated_by)toast('Showing the latest rota (saved by '+r.updated_by+')');});
 }
+/* Till takings update through the day (hourly import): pull them into the open rota without a full reload.
+   Only days filled from the till change; anything typed in stays as it is, and it doesn't count as an unsaved change. */
+function refreshTill(){
+  if(document.hidden||!state||!state.revenue)return;
+  sb.rpc('rota_till').then(function(res){var r=res.data;if(!r||!r.ok||!r.revenue)return;var changed=false;
+    Object.keys(r.revenue).forEach(function(d){var n=r.revenue[d],o=state.revenue[d]||{};
+      if(o.actual!==n.actual||!o.till||JSON.stringify(o.tillParts)!==JSON.stringify(n.tillParts)){state.revenue[d]=Object.assign({},o,{actual:n.actual,till:true,tillParts:n.tillParts});changed=true;}});
+    if(changed&&!document.querySelector('#modal .box')&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))render();
+  },function(){});
+}
+setInterval(refreshTill,120000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshTill();});
 setInterval(function(){
   if(document.hidden)return;
   sb.rpc('rota_version').then(function(res){var v=res.data;if(!v||v.version<=stateVersion)return;

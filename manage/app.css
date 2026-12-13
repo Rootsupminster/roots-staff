@@ -315,3 +315,4 @@ body.names-free .c.first{position:static}
 .acts:has(.bigyes) .btn{min-width:0}
 .acts:has(.bigyes) .btn[data-m=cancel]:not(.bigno){order:3;flex-basis:100%}
 #modal .box{box-sizing:border-box}
+.holtable .none{font-size:14px;color:#999;font-weight:600}

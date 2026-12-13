@@ -874,7 +874,7 @@ function holStats(staffId,y){var months=[0,0,0,0,0,0,0,0,0,0,0,0],used=0;
   HOLS.forEach(function(h){if(h.staff_id!==staffId||h.status!=='approved')return;var ds=h.dates||[];if(!ds.length)return;var per=num(h.days)/ds.length;
     ds.forEach(function(d){if(holYearOf(d)!==y)return;var m=Number(d.slice(5,7));months[(m+8)%12]+=per;used+=per;});});
   var a=HOLA[staffId]||{allowance:null,adjust:0};used+=num(a.adjust);
-  return {allowance:a.allowance==null?null:num(a.allowance),adjust:num(a.adjust),used:used,remaining:a.allowance==null?null:num(a.allowance)-used,months:months};}
+  return {none:!!a.none,allowance:a.allowance==null?null:num(a.allowance),adjust:num(a.adjust),used:used,remaining:a.allowance==null?null:num(a.allowance)-used,months:months};}
 function fmtShort(d){var x=parseD(d);return DOW[x.getDay()].slice(0,3)+' '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear();}
 function daysBetween(a,b){return Math.round((parseD(b)-parseD(a))/864e5);}
 function agoTxt(iso){var d=Math.floor((Date.now()-new Date(iso).getTime())/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago';}
@@ -900,7 +900,7 @@ function renderHoliday(){
   byName(state.staff).filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>-1;}).forEach(function(p){var st=holStats(p.id,y);
     var rem=st.remaining,cls=rem==null?'none':rem<0?'neg':rem<=3?'low':'ok';
     h+='<tr><td class="nm"><a href="#" data-act="holperson" data-staff="'+esc(p.id)+'">'+esc(p.name)+'</a></td>'+
-      '<td class="big" data-act="holallow" data-staff="'+esc(p.id)+'" title="Change allowance">'+(st.allowance==null?'<span class="set">Set</span>':hn(st.allowance)+'<small>DAYS</small>')+'</td>'+
+      '<td class="big" data-act="holallow" data-staff="'+esc(p.id)+'" title="Change allowance">'+(st.none?'<span class="none">None</span>':st.allowance==null?'<span class="set">Set</span>':hn(st.allowance)+'<small>DAYS</small>')+'</td>'+
       '<td class="big" data-act="holperson" data-staff="'+esc(p.id)+'">'+hn(st.used)+'<small>DAYS</small></td>'+
       '<td class="big rem '+cls+'">'+(rem==null?'–':hn(rem)+'<small>DAYS</small>')+'</td>'+
       st.months.map(function(v){return '<td class="m">'+(v?hn(v):'-')+'</td>';}).join('')+'</tr>';});
@@ -961,19 +961,21 @@ function holModal(x,def){
   });
 }
 function holAllowModal(staffId){if(readOnly){toast('You can view this page but not change it');return;}
-  var p=person(staffId),a=HOLA[staffId]||{allowance:'',adjust:0},y=holYear;
+  var p=person(staffId),a=HOLA[staffId]||{allowance:'',adjust:0},y=holYear;if(a.allowance==null)a=Object.assign({},a,{allowance:''});
   openModal('<h3>Holiday allowance – '+esc(p.name)+'</h3><div class="hint" style="margin:0 0 12px">Leave year 1 April '+y+' – 31 March '+(y+1)+'</div>'+
     '<div class="f2"><div class="f"><label>Allowance (days)</label><input type="number" min="0" step="0.1" name="al" value="'+esc(a.allowance==null?'':a.allowance)+'"></div>'+
     '<div class="f"><label>Already used, not listed here (days)</label><input type="number" step="0.1" name="ad" value="'+esc(a.adjust||0)+'"></div></div>'+
     '<div class="hint">Use “already used” for days taken before switching from RotaCloud, so the countdown is right.</div>'+
+    '<label class="chk" style="margin-top:10px"><input type="checkbox" name="none"'+(a.none?' checked':'')+'> No holiday allowance (e.g. not entitled)</label>'+
     '<div class="acts"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Save</button></div>',
   function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=ok]').onclick=function(){var btn=this;btn.disabled=true;
+    if(b.querySelector('[name=none]').checked){sb.rpc('rota_hol_allow_none',{p_staff:staffId,p_year:y,p_none:true}).then(function(r){if(!r.data||!r.data.ok){btn.disabled=false;toast('Couldn’t save');return;}closeModal();toast('Saved – no allowance');loadHol().then(render);},function(){btn.disabled=false;toast('No connection');});return;}
     sb.rpc('rota_hol_allow_set',{p_staff:staffId,p_year:y,p_allowance:num(b.querySelector('[name=al]').value),p_adjust:num(b.querySelector('[name=ad]').value)}).then(function(r){
       if(!r.data||!r.data.ok){btn.disabled=false;toast('Couldn’t save');return;}closeModal();toast('Allowance saved');loadHol().then(render);},function(){btn.disabled=false;toast('No connection');});};});}
 function holPersonModal(staffId){var p=person(staffId),y=holYear,st=holStats(staffId,y);
   var list=HOLS.filter(function(h){return h.staff_id===staffId&&h.status!=='declined'&&(h.dates||[]).some(function(d){return holYearOf(d)===y;});}).sort(function(a,b){return a.start_date<b.start_date?-1:1;});
   openModal('<h3>'+esc(p.name)+' – holiday '+y+'/'+String(y+1).slice(2)+'</h3>'+
-    '<div class="hint" style="margin:0 0 12px">'+(st.allowance==null?'No allowance set':hn(st.allowance)+' allowance · '+hn(st.used)+' used · <b>'+hn(st.remaining)+' left</b>')+(st.adjust?' (includes '+hn(st.adjust)+' used before)':'')+'</div>'+
+    '<div class="hint" style="margin:0 0 12px">'+(st.none?'No holiday allowance · '+hn(st.used)+' days taken':st.allowance==null?'No allowance set':hn(st.allowance)+' allowance · '+hn(st.used)+' used · <b>'+hn(st.remaining)+' left</b>')+(st.adjust?' (includes '+hn(st.adjust)+' used before)':'')+'</div>'+
     (list.length?list.map(function(h){return '<div class="holrow" data-hid="'+esc(h.id)+'"><b>'+fmtShort(h.start_date)+' → '+fmtShort(h.end_date)+'</b> · '+hn(h.days)+' day'+(num(h.days)===1?'':'s')+(h.status==='pending'?' · <span class="warn">waiting for approval</span>':'')+(h.note?'<div class="muted">'+esc(h.note)+'</div>':'')+'</div>';}).join(''):'<p class="muted">No holiday booked this year.</p>')+
     '<div class="acts">'+(readOnly?'':'<button class="btn left" data-m="book">+ Book holiday</button>')+'<button class="btn primary" data-m="cancel">Done</button></div>',
   function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;var bk=b.querySelector('[data-m=book]');if(bk)bk.onclick=function(){holModal(null,{staffId:staffId});};

@@ -269,3 +269,41 @@ body.names-free .c.first{position:static}
 .extreq .btn.yes{background:#1f7a3f;border-color:#1f7a3f;color:#fff;font-weight:700;padding:10px 18px}
 .extreq .btn.no{background:#fff;border-color:#c0362c;color:#c0362c;font-weight:700;padding:10px 18px}
 @media (max-width:640px){.extreq .eb{width:100%}.extreq .eb .btn{flex:1;padding:12px}}
+/* holiday */
+.tabbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#fff;color:#b9531a;font-size:11px;line-height:18px;text-align:center}
+.holwrap{padding:18px 20px 40px;max-width:1400px}
+.holtop{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.holtop h2{margin:0;font-size:30px;font-family:Montserrat,sans-serif}
+.holadd{width:44px;height:44px;border-radius:50%;border:0;background:#b9531a;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.holsearch{padding:9px 12px;border:1px solid #d9cfc6;border-radius:8px;font:inherit;min-width:200px}
+.holh{margin:24px 0 10px;font-size:22px;font-family:Montserrat,sans-serif}
+.holreq{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid #e6ddd4;border-radius:10px;background:#faf7f4;margin-bottom:10px;flex-wrap:wrap}
+.holreq .hicon{width:44px;height:44px;border-radius:50%;background:#f3e4d8;color:#b9531a;display:flex;align-items:center;justify-content:center;font-size:20px}
+.holreq .hinfo{flex:1;min-width:240px;display:flex;flex-direction:column;gap:3px}
+.holreq .hinfo b{font-size:17px}.holreq .hinfo i{color:#6b5d52}.holreq .sep{color:#c8bcb1;margin:0 4px}
+.holreq .hwhen{color:#6b5d52;font-size:13px}
+.holup{display:flex;gap:10px;flex-wrap:wrap}
+.hup{display:flex;gap:12px;align-items:center;padding:10px 14px;border:1px solid #e6ddd4;border-radius:10px;background:#fff;cursor:pointer;font-size:13px;min-width:200px}
+.hup .hn{display:flex;flex-direction:column;align-items:center;min-width:54px;color:#b9531a}
+.hup .hn b{font-size:22px;line-height:1.1}.hup .hn span{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.hup.now{background:#eef7f0;border-color:#bfe0c9}.hup.now .hn{color:#1f7a3f}.hup.now .hn b{font-size:15px}
+.holtable{margin-top:24px;overflow-x:auto;border-radius:10px;border:1px solid #e6ddd4;background:#fff}
+.holtable table{border-collapse:collapse;width:100%;min-width:900px}
+.holtable th{background:#f1ece7;color:#7a6c60;font-weight:700;font-size:13px;padding:12px 8px;text-align:center}
+.holtable td{border-top:1px solid #eee5dd;padding:12px 8px;text-align:center;color:#555}
+.holtable td.nm,.holtable th.nm{text-align:left;padding-left:16px;min-width:170px}
+.holtable td.nm a{color:#2b2420;font-weight:700;text-decoration:none}
+.holtable td.big{font-size:24px;font-weight:700;color:#3a322c;cursor:pointer;line-height:1.1}
+.holtable td.big small{display:block;font-size:11px;font-weight:700;letter-spacing:.04em}
+.holtable td.rem{cursor:default}.holtable td.rem.ok{color:#e07b26}.holtable td.rem.low{color:#e07b26}.holtable td.rem.neg{color:#c0362c}.holtable td.rem.none{color:#bbb}
+.holtable td.m,.holtable th.m{width:52px}
+.holtable .set{font-size:14px;color:#b9531a;text-decoration:underline}
+.holnote{margin-top:10px;color:#7a6c60;font-size:13px}
+.holdays{display:flex;flex-wrap:wrap;gap:6px}
+.holdays .hd{display:inline-flex;gap:5px;align-items:center;padding:6px 9px;border:1px solid #d9cfc6;border-radius:8px;font-size:13px;cursor:pointer;background:#fff}
+.holdays .hd.on{background:#fdf1e7;border-color:#b9531a}
+.holdays .hd input{margin:0}
+.holrow{padding:10px 12px;border:1px solid #e6ddd4;border-radius:8px;margin-bottom:8px;cursor:pointer}
+.holrow:hover{background:#faf7f4}.holrow .warn{color:#b7791f}
+@media (max-width:640px){.holtop h2{font-size:24px}.holsearch{min-width:0;width:100%}.holreq .hwhen{width:100%}}
+.f .holdays label.hd{display:inline-flex;flex-direction:row;white-space:nowrap;margin:0;font-weight:600;color:#3a322c;text-transform:none;letter-spacing:0;width:auto}

@@ -80,7 +80,11 @@ h2{font:700 15px/1.2 Montserrat,sans-serif;margin:22px 0 8px;color:var(--mut);te
 .lateform{margin-top:12px;padding:12px;border-radius:14px;background:#faf5f0;display:flex;flex-direction:column;gap:10px}
 .lateform select,.lateform input{font:inherit;font-size:17px;padding:12px;border:1px solid #d9cfc6;border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
 .lf-b{display:flex;gap:10px}.lf-b button{flex:1;border:0;border-radius:12px;padding:14px;font-weight:900;font-size:16px}
-.lf-no{background:#eee;color:#333}.lf-go{background:#b9531a;color:#fff}.lf-msg{color:#a12a20;font-size:14px}
+.lf-no{background:#eee;color:#333}
+.holbox{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.holbox .ct{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.holbox .ct span{color:#6b5d52}.holbox .ct span b{color:#b9531a;font-size:18px}
+.hreq{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #f0e9e2;font-size:14px}.hreq span{font-weight:700}.hreq.pending span{color:#b7791f}.hreq.approved span{color:#1f7a3f}.hreq.declined span{color:#c0362c}
+.hbtn{width:100%;margin-top:10px;border:2px solid #b9531a;background:#fff;color:#b9531a;border-radius:14px;padding:12px;font-weight:900;font-size:16px}
+.lateform .lf-t{font-weight:700;font-size:14px;margin-bottom:-4px}.lf-go{background:#b9531a;color:#fff}.lf-msg{color:#a12a20;font-size:14px}
 .cbtns button{flex:1;border:0;border-radius:14px;padding:16px 10px;font-weight:900;font-size:17px;color:#fff;background:#1f9d55;min-height:56px}
 .cbtns button.out{background:#b42318}.cbtns button.brk{background:#e8a500;color:#1f2a37}
 .cbtns button.sure{outline:3px solid #1f2a37;outline-offset:2px}
@@ -289,12 +293,12 @@ async function showApp(){
 async function showMine(){
   S.wide=false;
   const t=today(),from=weekOf(t),to=add(from,55);
-  const [r,ck,ex]=await Promise.all([getRange(from,to),rpc('rota_my_clock',{p_token:S.token}).catch(()=>null),rpc('rota_my_extension',{p_token:S.token}).catch(()=>null)]);if(!r)return;S.updated=updTxt(r);
-  S.clock=ck;S.ext=ex&&ex.ok?ex.ext||null:null;
+  const [r,ck,ex,hol]=await Promise.all([getRange(from,to),rpc('rota_my_clock',{p_token:S.token}).catch(()=>null),rpc('rota_my_extension',{p_token:S.token}).catch(()=>null),rpc('rota_my_holiday',{p_token:S.token}).catch(()=>null)]);if(!r)return;S.updated=updTxt(r);
+  S.clock=ck;S.ext=ex&&ex.ok?ex.ext||null:null;S.hol=hol&&hol.ok?hol:null;
   const mine=r.shifts.filter(x=>x.staff===S.me.id&&x.type!=='leave');S.mine=mine;
   const upcoming=mine.filter(x=>x.date>t||(x.date===t&&mins(x.end)>nowMins()));
   const nx=upcoming[0];
-  let h='<h1>My shifts</h1>'+clockHtml(S.clock,r,mine);
+  let h='<h1>My shifts</h1>'+clockHtml(S.clock,r,mine)+holHtml();
   if(nx){const rl=roleOf(r,nx.role);const isT=nx.date===t,isTm=nx.date===add(t,1);
     h+='<div class="next"><div class="lab">'+(isT?'TODAY':isTm?'TOMORROW':'NEXT SHIFT')+'</div><div class="day">'+esc(dayTxt(nx.date,true))+'</div><div class="time">'+esc(nx.start)+' – '+esc(nx.end)+'</div><div class="meta">'+esc(rl.name)+(rl.name?' · ':'')+hm(hrs(nx))+'</div></div>';}
   else h+='<div class="next none"><div class="day">No shifts coming up</div><div class="muted">New shifts appear here as soon as the rota is published.</div></div>';
@@ -308,7 +312,7 @@ async function showMine(){
       list.map(x=>{const d=parse(x.date),rl=roleOf(r,x.role),past=x.date<t||(x.date===t&&mins(x.end)<=nowMins());
         return '<div class="row'+(past?' past':'')+(x.date===t?' today':'')+'"><div class="d"><span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b></div><div><div class="t">'+esc(x.start)+' – '+esc(x.end)+(x.date===t?'<span class="tag">Today</span>':'')+'</div><div class="chip"><i style="background:'+esc(rl.color)+'"></i>'+esc(rl.name)+'</div></div><div class="h">'+hm(hrs(x))+'</div></div>';}).join('')+
       '</div><div class="sum"><span>'+list.length+' shift'+(list.length===1?'':'s')+'</span><span>'+hm(tot)+'</span></div>';});
-  app.innerHTML=shell(h);bindShell();bindInstall();bindClock();
+  app.innerHTML=shell(h);bindShell();bindInstall();bindClock();bindHol();
 }
 function nowMins(){const d=new Date();return d.getHours()*60+d.getMinutes();}
 async function showRota(){
@@ -396,6 +400,25 @@ function lateForm(){const t=today(),sh=(S.mine||[]).filter(x=>x.date===t).sort((
       msg.textContent={no_shift:'You’re not on the rota today, so there’s nothing to extend.',not_later:'Pick a time after your rota finish.',too_soon:'You’ve just sent one – wait a minute before sending another.'}[r.error]||'Something went wrong, try again.';}
     catch(e){msg.textContent='No connection. Check your signal and try again.';}
     b.disabled=false;b.textContent='Send to manager';};}
+function fmtDay(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
+function holHtml(){const H=S.hol;if(!H)return '';
+  let h='<div class="holbox" id="holbox"><div class="ct"><b>Holiday</b>'+(H.allowance!=null?'<span><b>'+Math.round((H.allowance-H.used)*10)/10+'</b> of '+Math.round(H.allowance*10)/10+' days left</span>':'')+'</div>';
+  (H.requests||[]).slice(0,4).forEach(x=>{h+='<div class="hreq '+esc(x.status)+'">'+esc(fmtDay(x.start))+(x.end!==x.start?' – '+esc(fmtDay(x.end)):'')+' · '+Math.round(x.days*10)/10+' day'+(x.days==1?'':'s')+'<span>'+({pending:'⏳ Waiting',approved:'✓ Approved',declined:'✗ Declined'}[x.status]||'')+'</span></div>';});
+  return h+'<button class="hbtn" data-hol="1">Request holiday</button></div>';}
+function bindHol(){const b=app.querySelector('[data-hol]');if(!b)return;b.addEventListener('click',()=>{const box=app.querySelector('#holbox');let f=box.querySelector('.lateform');if(f){f.remove();return;}
+  const t=today();f=document.createElement('div');f.className='lateform';
+  f.innerHTML='<div class="lf-t">First day off</div><input type="date" id="hf-from" min="'+t+'" value="'+t+'"><div class="lf-t">Last day off</div><input type="date" id="hf-to" min="'+t+'" value="'+t+'">'+
+    '<input id="hf-note" maxlength="150" placeholder="Note (optional)"><div class="lf-b"><button class="lf-no" type="button">Cancel</button><button class="lf-go" type="button">Send request</button></div><div class="lf-msg"></div>';
+  b.before(f);
+  const fr=f.querySelector('#hf-from'),to=f.querySelector('#hf-to');fr.addEventListener('change',()=>{if(!to.value||to.value<fr.value)to.value=fr.value;to.min=fr.value;});
+  f.querySelector('.lf-no').onclick=()=>f.remove();
+  f.querySelector('.lf-go').onclick=async ev=>{const g=ev.target,msg=f.querySelector('.lf-msg');g.disabled=true;g.textContent='Sending…';
+    try{const r=await rpc('rota_request_holiday',{p_token:S.token,p_from:fr.value,p_to:to.value,p_note:f.querySelector('#hf-note').value.trim()});
+      if(r.ok){await showApp();const hb=app.querySelector('#holbox');if(hb){const m=document.createElement('div');m.className='cmsg ok';m.textContent='Sent ✓ A manager will approve or decline it.';hb.appendChild(m);}return;}
+      if(r.error==='session')return logout(true);
+      msg.textContent={dates:'Check the dates – the last day can’t be before the first.',past:'Pick dates from today onwards.',too_long:'That’s over 2 months – please speak to a manager.',too_many:'You already have 5 requests waiting.'}[r.error]||'Something went wrong, try again.';}
+    catch(e){msg.textContent='No connection. Check your signal and try again.';}
+    g.disabled=false;g.textContent='Send request';};});}
 function bindClock(){
   const box=app.querySelector('#clk');if(!box)return;
   const lb=box.querySelector('[data-late]');if(lb)lb.addEventListener('click',lateForm);

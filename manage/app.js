@@ -177,7 +177,7 @@ function makeDb(sb){
 function headerHtml(){return headerHtml0()+extBarHtml();}
 function headerHtml0(){
   return '<header class="top"><div class="brand"><img src="'+LOGO+'" alt="'+esc(state.settings.venue||"Roots")+'"><span class="sub">Rota &amp; Labour</span></div>'+
-    '<nav class="tabs"><button data-act="view-rota" class="'+(view==='rota'?'on':'')+'">Rota</button><button data-act="view-times" class="'+(view==='times'?'on':'')+'">Timesheets</button><button data-act="view-staff" class="'+(view==='staff'?'on':'')+'">Staff</button><button data-act="view-clock">Clock-in screen ↗</button><button data-act="view-checks">Checks ↗</button></nav>'+
+    '<nav class="tabs"><button data-act="view-rota" class="'+(view==='rota'?'on':'')+'">Rota</button><button data-act="view-times" class="'+(view==='times'?'on':'')+'">Timesheets</button><button data-act="view-staff" class="'+(view==='staff'?'on':'')+'">Staff</button><button data-act="view-hol" class="'+(view==='hol'?'on':'')+'">Holiday'+(holPending()?' <span class="tabbadge">'+holPending()+'</span>':'')+'</button><button data-act="view-clock">Clock-in screen ↗</button><button data-act="view-checks">Checks ↗</button></nav>'+
     '<div class="spacer"></div><span id="status" class="status"></span>'+
     (canMoney?'<a class="btn" href="../money/" style="text-decoration:none;color:#1f2a37">Money</a>':'')+
     '<button id="savebtn" class="btn primary" data-act="save">Save changes</button>'+
@@ -496,6 +496,7 @@ function render(){
   if(view==='clock')return renderKiosk();
   if(view==='times')return renderTimes();
   if(view==='staff')return renderStaff();
+  if(view==='hol')return renderHoliday();
   return renderRota();
 }
 setInterval(function(){
@@ -505,7 +506,7 @@ setInterval(function(){
   var now=Date.now();if(!render._last||now-render._last>60000){render._last=now;if(view!=='rota'&&!document.querySelector('#modal .box'))scheduleRender();}
 },5000);
 
-function shiftsOn(date,staffId){return state.shifts.filter(function(s){return s.date===date&&(staffId===undefined||s.staffId===staffId);}).sort(function(a,b){return toMin(a.start)-toMin(b.start);});}
+function shiftsOn(date,staffId){return state.shifts.filter(function(s){return s.date===date&&(staffId===undefined||s.staffId===staffId);}).concat(holLeaveOn(date,staffId)).sort(function(a,b){return toMin(a.start)-toMin(b.start);});}
 
 function dayStats(date){
   var ws=state.shifts.filter(function(s){return s.date===date&&s.staffId&&s.type!=='leave';});
@@ -626,6 +627,7 @@ function cellHtml(d,staffId,issues,unavail,away){
   var list=shiftsOn(d,staffId);
   var h='<div class="c daycell'+(d===fmtD(new Date())?' today':'')+(unavail||away?' unavail':'')+'" data-act="add" data-date="'+d+'" data-staff="'+staffId+'">';
   list.forEach(function(s){
+    if(s.type==='leave'&&s.hol){h+='<div class="card leave" data-act="holopen" data-id="'+esc(s.hol.id)+'">✈ Holiday</div>';return;}
     if(s.type==='leave'){h+='<div class="card leave" data-act="edit" data-id="'+s.id+'">✈ Leave</div>';return;}
     var r=role(s.role),iss=issues[s.id];
     h+='<div class="card'+(iss?' warn':'')+'" style="--rc:'+esc(r.color)+'" data-act="edit" data-id="'+s.id+'"><div class="t">'+esc(s.start)+' - '+esc(s.end)+'</div><div class="r">'+esc(r.name)+(num(s.breakMin)?' · '+num(s.breakMin)+'m break':'')+'</div>'+
@@ -852,6 +854,131 @@ setInterval(function(){
     else setStatus((v.updated_by||'Another manager')+' saved changes – save to see them');});
 },30000);
 
+/* ---------- holiday (leave year 1 April – 31 March) ---------- */
+var HOLS=[],HOLA={},holLoadedYear=null,holSearch='';
+function holYearOf(d){var p=d.split('-').map(Number);return p[1]>=4?p[0]:p[0]-1;}
+var holYear=holYearOf(todayS());
+function holPending(){return HOLS.filter(function(h){return h.status==='pending';}).length;}
+function holLeaveOn(date,staffId){var out=[];HOLS.forEach(function(h){if(h.status!=='approved'||(staffId!==undefined&&h.staff_id!==staffId))return;
+  if((h.dates||[]).indexOf(date)>-1)out.push({id:'hol:'+h.id,staffId:h.staff_id,date:date,type:'leave',start:'00:00',end:'00:00',hol:h});});return out;}
+function loadHol(){var y=holYear;return sb.rpc('rota_hol_list',{p_year:y}).then(function(r){var d=r.data;if(!d||!d.ok)return;
+    var before=JSON.stringify([HOLS,HOLA]);
+    if(y===holYear){HOLA=d.allow||{};holLoadedYear=y;}
+    // keep other years' approved holidays the rota may be showing
+    var ids={};(d.holidays||[]).forEach(function(h){ids[h.id]=1;});
+    HOLS=HOLS.filter(function(h){return !ids[h.id]&&h.status==='approved'&&!(h.end_date>=y+'-03-01'&&h.start_date<=(y+1)+'-05-01');}).concat(d.holidays||[]);
+    if(before!==JSON.stringify([HOLS,HOLA])&&!document.querySelector('#modal .box')&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))render();},function(){});}
+function hn(n){n=Math.round(n*10)/10;return String(n);}
+function holShare(h,pred){var ds=h.dates||[];if(!ds.length)return 0;var k=ds.filter(pred).length;return num(h.days)*k/ds.length;}
+function holStats(staffId,y){var months=[0,0,0,0,0,0,0,0,0,0,0,0],used=0;
+  HOLS.forEach(function(h){if(h.staff_id!==staffId||h.status!=='approved')return;var ds=h.dates||[];if(!ds.length)return;var per=num(h.days)/ds.length;
+    ds.forEach(function(d){if(holYearOf(d)!==y)return;var m=Number(d.slice(5,7));months[(m+8)%12]+=per;used+=per;});});
+  var a=HOLA[staffId]||{allowance:null,adjust:0};used+=num(a.adjust);
+  return {allowance:a.allowance==null?null:num(a.allowance),adjust:num(a.adjust),used:used,remaining:a.allowance==null?null:num(a.allowance)-used,months:months};}
+function fmtShort(d){var x=parseD(d);return DOW[x.getDay()].slice(0,3)+' '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear();}
+function daysBetween(a,b){return Math.round((parseD(b)-parseD(a))/864e5);}
+function agoTxt(iso){var d=Math.floor((Date.now()-new Date(iso).getTime())/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago';}
+function renderHoliday(){
+  var y=holYear,today=todayS();
+  var h=headerHtml();
+  h+='<div class="holwrap"><div class="holtop"><h2>Holiday</h2>'+(readOnly?'':'<button class="holadd" data-act="holbook" title="Book holiday">+</button>')+
+    '<div class="weeknav"><button data-act="holprev" title="Previous year">‹</button><div class="range">1 Apr '+y+' – '+(y+1)+'</div><button data-act="holnext" title="Next year">›</button></div>'+
+    '<div class="spacer"></div><input class="holsearch" id="holsearch" placeholder="Search…" value="'+esc(holSearch)+'"></div>';
+  var pend=HOLS.filter(function(x){return x.status==='pending';});
+  if(pend.length){h+='<h3 class="holh">Requests</h3>';
+    pend.forEach(function(x){var p=person(x.staff_id);
+      h+='<div class="holreq"><div class="hicon">✈</div><div class="hinfo"><b>'+esc(p?p.name:'Unknown')+'</b><div>'+fmtShort(x.start_date)+' → '+fmtShort(x.end_date)+' <span class="sep">|</span> Holiday · '+hn(x.days)+' day'+(num(x.days)===1?'':'s')+'</div>'+(x.note?'<i>'+esc(x.note)+'</i>':'')+'</div>'+
+        '<div class="hwhen">Submitted '+agoTxt(x.created_at)+'</div><button class="btn primary" data-act="holopen" data-id="'+esc(x.id)+'">Review</button></div>';});}
+  var up=HOLS.filter(function(x){return x.status==='approved'&&x.end_date>=today;}).sort(function(a,b){return a.start_date<b.start_date?-1:1;}).slice(0,8);
+  if(up.length){h+='<h3 class="holh">Coming up</h3><div class="holup">';
+    up.forEach(function(x){var p=person(x.staff_id);var now=x.start_date<=today;var n=now?daysBetween(today,x.end_date)+1:daysBetween(today,x.start_date);
+      h+='<div class="hup'+(now?' now':'')+'" data-act="holopen" data-id="'+esc(x.id)+'"><div class="hn"><b>'+(now?'Off now':n===1?'Tomorrow':n)+'</b>'+(now||n===1?'':'<span>days to go</span>')+'</div><div><b>'+esc(p?p.name.split(' ')[0]:'?')+'</b><div>'+fmtShort(x.start_date).replace(/ \d{4}$/,'')+' – '+fmtShort(x.end_date).replace(/ \d{4}$/,'')+'</div>'+(now?'<div>Back in '+n+' day'+(n===1?'':'s')+'</div>':'')+'</div></div>';});
+    h+='</div>';}
+  var ms=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+  h+='<div class="holtable"><table><thead><tr><th class="nm"></th><th>Holiday<br>allowance</th><th>Holiday<br>used</th><th>Holiday<br>remaining</th>'+ms.map(function(m){return '<th class="m">'+m+'</th>';}).join('')+'</tr></thead><tbody>';
+  var q=holSearch.trim().toLowerCase();
+  byName(state.staff).filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>-1;}).forEach(function(p){var st=holStats(p.id,y);
+    var rem=st.remaining,cls=rem==null?'none':rem<0?'neg':rem<=3?'low':'ok';
+    h+='<tr><td class="nm"><a href="#" data-act="holperson" data-staff="'+esc(p.id)+'">'+esc(p.name)+'</a></td>'+
+      '<td class="big" data-act="holallow" data-staff="'+esc(p.id)+'" title="Change allowance">'+(st.allowance==null?'<span class="set">Set</span>':hn(st.allowance)+'<small>DAYS</small>')+'</td>'+
+      '<td class="big" data-act="holperson" data-staff="'+esc(p.id)+'">'+hn(st.used)+'<small>DAYS</small></td>'+
+      '<td class="big rem '+cls+'">'+(rem==null?'–':hn(rem)+'<small>DAYS</small>')+'</td>'+
+      st.months.map(function(v){return '<td class="m">'+(v?hn(v):'-')+'</td>';}).join('')+'</tr>';});
+  h+='</tbody></table></div><div class="holnote">Allowance and remaining are in days. Click an allowance to change it, or a name to see and edit their holidays. Approved holidays show on the rota as ✈ Holiday.</div></div>';
+  document.getElementById('root').innerHTML=h;
+  var sx=document.getElementById('holsearch');if(sx)sx.addEventListener('input',function(){holSearch=sx.value;var pos=sx.selectionStart;renderHoliday();var n=document.getElementById('holsearch');n.focus();try{n.setSelectionRange(pos,pos);}catch(_){}});
+  setStatus();
+}
+function holOpen(id){var x=HOLS.filter(function(z){return z.id===id;})[0];if(x)holModal(x,{});}
+function holModal(x,def){
+  if(readOnly&&!x){toast('You can view this page but not change it');return;}
+  var isNew=!x,pending=x&&x.status==='pending';
+  var staffId=x?x.staff_id:(def.staffId||''),from=x?x.start_date:(def.from||todayS()),to=x?x.end_date:(def.to||from);
+  var ticked={};(x?x.dates:[]).forEach(function(d){ticked[d]=1;});
+  var staffOpts='<option value="">Choose…</option>'+byName(state.staff).map(function(p){return '<option value="'+p.id+'"'+(p.id===staffId?' selected':'')+'>'+esc(p.name)+'</option>';}).join('');
+  var p=x&&person(x.staff_id);
+  openModal('<h3>'+(isNew?'Book holiday':pending?'Holiday request – '+esc(p?p.name:''):'Holiday – '+esc(p?p.name:''))+'</h3>'+
+    (pending?'<div class="hint" style="margin:0 0 10px">Asked '+agoTxt(x.created_at)+(x.note?' · “'+esc(x.note)+'”':'')+'</div>':(x&&x.decided_name?'<div class="hint" style="margin:0 0 10px">Approved by '+esc(x.decided_name)+'</div>':''))+
+    '<div class="f"><label>Staff</label><select name="staff">'+staffOpts+'</select></div>'+
+    '<div class="f2"><div class="f"><label>From</label><input type="date" name="from" value="'+esc(from)+'"></div><div class="f"><label>To</label><input type="date" name="to" value="'+esc(to)+'"></div></div>'+
+    '<div class="f"><label>Days that count as holiday <span class="muted">(untick days off)</span></label><div class="holdays" id="holdays"></div></div>'+
+    '<div class="f2"><div class="f"><label>Days taken from allowance</label><input type="number" min="0" step="0.5" name="days"></div><div class="f"><label>Note</label><input name="note" value="'+esc(x&&x.note||'')+'" placeholder="e.g. family holiday"></div></div>'+
+    '<div class="hint" id="holleft"></div>'+
+    '<div class="acts">'+(x&&!pending&&!readOnly?'<button class="btn danger left" data-m="cancelhol">Cancel holiday</button>':'')+
+      (pending?'<button class="btn danger left" data-m="decline">Decline</button>':'')+'<button class="btn" data-m="close">Close</button>'+
+      (readOnly?'':'<button class="btn primary" data-m="ok">'+(pending?'Approve':isNew?'Book holiday':'Save')+'</button>')+'</div>',
+  function(b){
+    var daysIn=b.querySelector('[name=days]'),manual=!!x&&num(x.days)!==(x.dates||[]).length;
+    if(x)daysIn.value=hn(num(x.days));
+    function range(){var f=b.querySelector('[name=from]').value,t=b.querySelector('[name=to]').value,out=[];if(!f||!t||t<f)return out;var d=f;while(d<=t&&out.length<121){out.push(d);d=addDays(d,1);}return out;}
+    function draw(){var r=range(),box=b.querySelector('#holdays');
+      if(!r.length){box.innerHTML='<span class="muted">Pick the dates</span>';upd();return;}
+      if(!Object.keys(ticked).some(function(k){return r.indexOf(k)>-1;}))r.forEach(function(d){ticked[d]=1;});
+      box.innerHTML=r.map(function(d){var x2=parseD(d);return '<label class="hd'+(ticked[d]?' on':'')+'"><input type="checkbox" data-d="'+d+'"'+(ticked[d]?' checked':'')+'>'+DOW[x2.getDay()].slice(0,3)+' '+x2.getDate()+' '+MON[x2.getMonth()]+'</label>';}).join('');upd();}
+    function chosen(){return range().filter(function(d){return ticked[d];});}
+    function upd(){if(!manual)daysIn.value=chosen().length;var sid=b.querySelector('[name=staff]').value,el=b.querySelector('#holleft');
+      if(!sid){el.textContent='';return;}var c=chosen();if(!c.length){el.textContent='';return;}
+      var yy=holYearOf(c[0]);if(yy!==holLoadedYear){el.textContent='This holiday is in the '+yy+'/'+String(yy+1).slice(2)+' holiday year – use the arrows on the Holiday page to see that year’s allowance.';return;}var st=holStats(sid,yy);if(st.remaining==null){el.textContent='No allowance set for '+(person(sid)||{}).name+' yet.';return;}
+      var cur=x&&x.status==='approved'&&x.staff_id===sid?holShare(x,function(d){return holYearOf(d)===yy;}):0;
+      var after=st.remaining+cur-num(daysIn.value);el.innerHTML='Leaves <b>'+hn(after)+' days</b> of '+hn(st.allowance)+' for 1 Apr '+yy+' – '+(yy+1)+(after<0?' <span style="color:#c0362c">(over allowance)</span>':'');}
+    b.querySelector('#holdays').addEventListener('change',function(e){var d=e.target.dataset.d;if(!d)return;if(e.target.checked)ticked[d]=1;else delete ticked[d];e.target.parentNode.classList.toggle('on',e.target.checked);upd();});
+    b.querySelector('[name=from]').addEventListener('change',function(){var f=b.querySelector('[name=from]'),t=b.querySelector('[name=to]');if(!t.value||t.value<f.value)t.value=f.value;ticked={};draw();});
+    b.querySelector('[name=to]').addEventListener('change',function(){ticked={};draw();});
+    b.querySelector('[name=staff]').addEventListener('change',upd);
+    daysIn.addEventListener('input',function(){manual=true;upd();});
+    draw();
+    b.querySelector('[data-m=close]').onclick=closeModal;
+    function save(status,btn){var sid=b.querySelector('[name=staff]').value,c=chosen();
+      if(!sid){toast('Choose who it’s for');return;}if(!c.length){toast('Pick at least one day');return;}
+      btn.disabled=true;
+      var body={id:x?x.id:'',staff_id:sid,start_date:range()[0],end_date:range()[range().length-1],dates:c,days:num(daysIn.value),note:b.querySelector('[name=note]').value,status:status};
+      sb.rpc('rota_hol_save',{p:body}).then(function(r){if(!r.data||!r.data.ok){btn.disabled=false;toast('Couldn’t save – try again');return;}
+        closeModal();toast(status==='declined'?'Request declined':status==='cancelled'?'Holiday cancelled':pending?'Holiday approved':'Holiday saved');loadHol().then(render);},
+        function(){btn.disabled=false;toast('No connection – try again');});}
+    var ok=b.querySelector('[data-m=ok]');if(ok)ok.onclick=function(){save('approved',ok);};
+    var dc=b.querySelector('[data-m=decline]');if(dc)dc.onclick=function(){save('declined',dc);};
+    var cx=b.querySelector('[data-m=cancelhol]');if(cx)cx.onclick=function(){var bt=cx;confirmBox('Cancel this holiday?','It comes off the rota and the days go back into their allowance.','Cancel holiday',function(){save('cancelled',bt);});};
+  });
+}
+function holAllowModal(staffId){if(readOnly){toast('You can view this page but not change it');return;}
+  var p=person(staffId),a=HOLA[staffId]||{allowance:'',adjust:0},y=holYear;
+  openModal('<h3>Holiday allowance – '+esc(p.name)+'</h3><div class="hint" style="margin:0 0 12px">Leave year 1 April '+y+' – 31 March '+(y+1)+'</div>'+
+    '<div class="f2"><div class="f"><label>Allowance (days)</label><input type="number" min="0" step="0.1" name="al" value="'+esc(a.allowance==null?'':a.allowance)+'"></div>'+
+    '<div class="f"><label>Already used, not listed here (days)</label><input type="number" step="0.1" name="ad" value="'+esc(a.adjust||0)+'"></div></div>'+
+    '<div class="hint">Use “already used” for days taken before switching from RotaCloud, so the countdown is right.</div>'+
+    '<div class="acts"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Save</button></div>',
+  function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=ok]').onclick=function(){var btn=this;btn.disabled=true;
+    sb.rpc('rota_hol_allow_set',{p_staff:staffId,p_year:y,p_allowance:num(b.querySelector('[name=al]').value),p_adjust:num(b.querySelector('[name=ad]').value)}).then(function(r){
+      if(!r.data||!r.data.ok){btn.disabled=false;toast('Couldn’t save');return;}closeModal();toast('Allowance saved');loadHol().then(render);},function(){btn.disabled=false;toast('No connection');});};});}
+function holPersonModal(staffId){var p=person(staffId),y=holYear,st=holStats(staffId,y);
+  var list=HOLS.filter(function(h){return h.staff_id===staffId&&h.status!=='declined'&&(h.dates||[]).some(function(d){return holYearOf(d)===y;});}).sort(function(a,b){return a.start_date<b.start_date?-1:1;});
+  openModal('<h3>'+esc(p.name)+' – holiday '+y+'/'+String(y+1).slice(2)+'</h3>'+
+    '<div class="hint" style="margin:0 0 12px">'+(st.allowance==null?'No allowance set':hn(st.allowance)+' allowance · '+hn(st.used)+' used · <b>'+hn(st.remaining)+' left</b>')+(st.adjust?' (includes '+hn(st.adjust)+' used before)':'')+'</div>'+
+    (list.length?list.map(function(h){return '<div class="holrow" data-hid="'+esc(h.id)+'"><b>'+fmtShort(h.start_date)+' → '+fmtShort(h.end_date)+'</b> · '+hn(h.days)+' day'+(num(h.days)===1?'':'s')+(h.status==='pending'?' · <span class="warn">waiting for approval</span>':'')+(h.note?'<div class="muted">'+esc(h.note)+'</div>':'')+'</div>';}).join(''):'<p class="muted">No holiday booked this year.</p>')+
+    '<div class="acts">'+(readOnly?'':'<button class="btn left" data-m="book">+ Book holiday</button>')+'<button class="btn primary" data-m="cancel">Done</button></div>',
+  function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;var bk=b.querySelector('[data-m=book]');if(bk)bk.onclick=function(){holModal(null,{staffId:staffId});};
+    b.querySelectorAll('[data-hid]').forEach(function(el){el.onclick=function(){holOpen(el.dataset.hid);};});});}
+setInterval(function(){if(!document.hidden)loadHol();},60000);
 /* ---------- stay-later requests + phone alerts ---------- */
 var EXT=[],extLoaded=false,alertInfo=null,extOpenId=(function(){try{return new URLSearchParams(location.search).get('ext');}catch(_){return null;}})();
 var VAPID_FALLBACK='BBuXuKzfJwwsLkmZQ2kOvomBDfWjJqLTkDYr62xPFa0J5ZohYDCr2K3rOQEF8iP3RyieArp2nDQmTB48VGfNhTs';
@@ -927,6 +1054,13 @@ document.addEventListener('click',function(e){
     case 'view-rota':view='rota';nav();break;
     case 'view-times':view='times';nav();break;
     case 'view-staff':view='staff';nav();break;
+    case 'view-hol':view='hol';nav();loadHol();break;
+    case 'holprev':holYear--;loadHol();render();break;
+    case 'holnext':holYear++;loadHol();render();break;
+    case 'holbook':holModal(null,{});break;
+    case 'holopen':holOpen(t.dataset.id);break;
+    case 'holallow':holAllowModal(t.dataset.staff);break;
+    case 'holperson':e.preventDefault();holPersonModal(t.dataset.staff);break;
     case 'pinnames':try{localStorage.setItem('roots-pin-names',namesPinned()?'0':'1');}catch(_){}applyPin();render();break;
     case 'signout':if(dirty&&!confirm0())break;sb.auth.signOut().then(function(){try{localStorage.removeItem(KIOSK_KEY);}catch(_){}location.replace(location.pathname);});break;
     case 'view-clock':if(dirty){toast('Save your changes first');break;}enterKiosk();break;
@@ -973,10 +1107,10 @@ function tillNote(d){var r=state.revenue[d]||{},p=r.tillParts||['card','cash','d
   return miss.length?'<div class="used warn" title="The till import doesn’t have '+miss.join(' or ')+' for this day yet, so takings look lower and labour % higher than they really are.">⚠ Till: '+esc(p.join(' + ')||'none')+' only (no '+esc(miss.join(' or '))+' yet)</div>':'<div class="used">✓ From the till</div>';}
 function tillDay(d){var r=(state.revenue||{})[d];return !!(r&&r.till);}
 function confirm0(){toast('Save your changes first');return false;}
-function hashFor(){return view==='clock'?'#clock':view==='staff'?'#staff':(view==='times'?'#t':'#w')+viewStart.replace(/-/g,'');}
+function hashFor(){return view==='clock'?'#clock':view==='staff'?'#staff':view==='hol'?'#holiday':(view==='times'?'#t':'#w')+viewStart.replace(/-/g,'');}
 function setHash(){var hsh=hashFor();if(location.hash===hsh)return;try{history.replaceState(null,'',hsh);}catch(e){try{location.hash=hsh;}catch(_){}}}
 function hashWeek(){var m=/^#[wt](\d{4})(\d{2})(\d{2})$/.exec(location.hash||'');return m?weekStartFor(m[1]+'-'+m[2]+'-'+m[3]):null;}
-function hashView(){var x=location.hash||'';return x==='#staff'?'staff':x==='#clock'?'clock':/^#t\d{8}$/.test(x)?'times':/^#w\d{8}$/.test(x)?'rota':null;}
+function hashView(){var x=location.hash||'';return x==='#holiday'?'hol':x==='#staff'?'staff':x==='#clock'?'clock':/^#t\d{8}$/.test(x)?'times':/^#w\d{8}$/.test(x)?'rota':null;}
 
 /* ---------- boot ---------- */
 ensureClock();
@@ -993,6 +1127,6 @@ function kioskLocked(){var f=false;try{f=localStorage.getItem(KIOSK_KEY)==='1';}
 applyPin();db=makeDb(sb);dbState='wait';syncWatch();render();setStatus();
 // Owner-only link to the money page; the database decides who gets it.
 sb.rpc('money_allowed').then(function(r){if(r&&r.data===true){canMoney=true;render();setStatus();}},function(){});
-loadExt();checkAlerts();
+loadExt();checkAlerts();loadHol();
 downloadsApi={save:function(o){try{var blob=new Blob([o.data],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);return Promise.resolve();}catch(e){return Promise.reject(e);}}};
 };

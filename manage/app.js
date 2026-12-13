@@ -45,7 +45,7 @@ var KIOSK_KEY='roots-kiosk';
 var pinFails=0, pinLockUntil=0, kioskIdleT=null;
 
 function ensureClock(){var c=state.settings.clock||{};
-  state.settings.clock={payFromShiftStart:c.payFromShiftStart!==false,capAtShiftEnd:!!c.capAtShiftEnd,useRotaBreak:c.useRotaBreak!==false,
+  state.settings.clock={roundHalfHour:c.roundHalfHour!==false,payFromShiftStart:c.payFromShiftStart!==false,capAtShiftEnd:!!c.capAtShiftEnd,useRotaBreak:c.useRotaBreak!==false,
     lateGrace:c.lateGrace==null||c.lateGrace===''?5:num(c.lateGrace),managerPin:c.managerPin||'',startDate:c.startDate||'',
     phone:{enabled:!(c.phone&&c.phone.enabled===false),lat:(c.phone&&c.phone.lat)||51.5533222,lng:(c.phone&&c.phone.lng)||0.2472603,radius:(c.phone&&num(c.phone.radius))||150}};}
 function clk(){if(!state.settings.clock)ensureClock();return state.settings.clock;}
@@ -98,6 +98,8 @@ function entryCalc(e){
   var live=!outT&&e.date===today,endT=outT||(live?now:inT);
   var s1=inT,s2=endT,ss=null,se=null;
   if(sh){var tt=shiftTimes(sh);ss=tt[0];se=tt[1];if(C.payFromShiftStart&&s1<ss)s1=ss;if(C.capAtShiftEnd&&outT&&s2>se)s2=se;}
+  // Paid times go to the nearest o'clock or half past (e.g. 3:55 -> 4:00, 4:08 -> 4:00, 4:20 -> 4:30). Clocked times are kept as they were.
+  if(C.roundHalfHour){var r30=function(t){return new Date(Math.round(t.getTime()/18e5)*18e5);};s1=r30(s1);if(outT)s2=r30(s2);if(s2<s1)s2=s1;}
   var brk=0,onBreak=false,src='clocked';
   (e.breaks||[]).forEach(function(b){if(!b||!b.s)return;var bs=mf(b.s),be=b.e?mf(b.e):(outT||now);if(!b.e&&!outT)onBreak=true;brk+=Math.max(0,(be-bs)/6e4);});
   if(e.breakMin!=null&&e.breakMin!==''){brk=num(e.breakMin);src='set';}
@@ -109,7 +111,7 @@ function entryCalc(e){
     if(outT&&se-outT>g)flags.push('Left '+minsTxt((se-outT)/6e4)+' early');
     if(outT&&outT-se>g)flags.push('Stayed '+minsTxt((outT-se)/6e4)+' late');}
   if(!outT&&!live)flags.push('No clock-out');
-  return {shift:sh,hours:hours,cost:p?(isWeekly(p)?(hours>0?perShift(p,e.date)*onCost():0):hours*num(p.rate)*onCost()):0,breakMin:brk,breakSrc:src,onBreak:onBreak,live:live,missingOut:!outT&&!live,flags:flags};
+  return {paidIn:s1,paidOut:outT?s2:null,shift:sh,hours:hours,cost:p?(isWeekly(p)?(hours>0?perShift(p,e.date)*onCost():0):hours*num(p.rate)*onCost()):0,breakMin:brk,breakSrc:src,onBreak:onBreak,live:live,missingOut:!outT&&!live,flags:flags};
 }
 function staffStatus(staffId){var o=openEntry(staffId);if(o){var c=entryCalc(o);return {st:c.onBreak?'break':'in',e:o};}
   var done=entriesOn(todayS(),staffId).filter(function(e){return e.outAt;});return done.length?{st:'done',e:done[done.length-1]}:{st:'out',e:null};}
@@ -226,7 +228,7 @@ function renderTimes(){
   });
   h+='</div></div>';
   h+='<div class="legend"><span><i style="background:#1f7a3f"></i>Approved</span><span><i style="background:#c0362c"></i>Needs checking</span><span><i style="background:#3b82f6"></i>Clocked in now</span>'+
-    '<span>Paid time '+(clk().payFromShiftStart?'starts at the rota start time if someone clocks in early':'starts when someone clocks in')+(clk().capAtShiftEnd?' and stops at the rota finish time':'')+'. Late after '+num(clk().lateGrace)+' min. Click any day to add or fix a time.</span></div>';
+    '<span>'+(clk().roundHalfHour?'Paid times are rounded to the nearest o’clock or half past. ':'')+'Paid time '+(clk().payFromShiftStart?'starts at the rota start time if someone clocks in early':'starts when someone clocks in')+(clk().capAtShiftEnd?' and stops at the rota finish time':'')+'. Late after '+num(clk().lateGrace)+' min. Click any day to add or fix a time.</span></div>';
   document.getElementById('root').innerHTML=h;
   setStatus();
 }
@@ -239,6 +241,7 @@ function tsCellHtml(d,p,ready){
   ents.forEach(function(e){var x=entryCalc(e);var cls=x.live?'live':(x.flags.length?'warn':(e.approved?'ok':''));
     h+='<div class="card tcard '+cls+'" data-act="tedit" data-id="'+esc(e.id)+'" data-date="'+esc(e.date)+'">'+
       '<div class="t">'+tOf(e.inAt)+' – '+(e.outAt?tOf(e.outAt):(x.live?(x.onBreak?'on break':'in now'):'??'))+(e.approved?' <span class="tick">✓</span>':'')+'</div>'+
+      ((x.paidIn&&tOf(x.paidIn.toISOString())!==tOf(e.inAt))||(x.paidOut&&tOf(x.paidOut.toISOString())!==tOf(e.outAt))?'<div class="r">Paid '+tOf(x.paidIn.toISOString())+' – '+(x.paidOut?tOf(x.paidOut.toISOString()):'…')+'</div>':'')+
       '<div class="r">'+hm(x.hours)+' paid'+(x.breakMin>=1?' · '+minsTxt(x.breakMin)+' break'+(x.breakSrc==='rota'?' (rota)':''):'')+(e.edited?' · edited':'')+(e.src==='phone'?' · 📱 phone':'')+'</div>'+
       (x.flags.length?'<div class="w">⚠ '+esc(x.flags.join(', '))+'</div>':'')+'</div>';});
   miss.forEach(function(s){h+='<div class="card tcard warn miss" data-act="tadd" data-date="'+d+'" data-staff="'+p.id+'" data-shift="'+esc(s.id)+'"><div class="w">⚠ Didn’t clock in</div><div class="r">Rota’d '+esc(s.start)+'–'+esc(s.end)+' · add time</div></div>';});
@@ -298,15 +301,15 @@ function approveWeek(){var days=weekDays();var list=allEntries().filter(function
 
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function exportCsv(){var days=weekDays();
-  var rows=[['Staff','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Unpaid break (mins)','Paid hours','Hourly rate','Pay','Warnings','Approved','Edited','Note']];
+  var rows=[['Staff','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Paid from','Paid to','Unpaid break (mins)','Paid hours','Hourly rate','Pay','Warnings','Approved','Edited','Note']];
   var totals={};
   days.forEach(function(d){byName(state.staff).forEach(function(p){entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);
-    rows.push([p.name,d,DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),tOf(e.outAt),Math.round(x.breakMin),x.hours.toFixed(2),(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),x.cost.toFixed(2),x.flags.join('; '),e.approved?'Yes':'No',e.edited?'Yes':'No',e.note||'']);
+    rows.push([p.name,d,DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),tOf(e.outAt),tOf(x.paidIn.toISOString()),x.paidOut?tOf(x.paidOut.toISOString()):'',Math.round(x.breakMin),x.hours.toFixed(2),(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),x.cost.toFixed(2),x.flags.join('; '),e.approved?'Yes':'No',e.edited?'Yes':'No',e.note||'']);
     var t=totals[p.id]=totals[p.id]||{h:0,c:0};t.h+=x.hours;t.c+=x.cost;});
-    missedShifts(d,p.id).forEach(function(s){rows.push([p.name,d,DOW[parseD(d).getDay()],s.start,s.end,'','',0,'0.00',(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),'0.00','Didn’t clock in','No','No','']);});});});
-  rows.push([]);rows.push(['Weekly totals','','','','','','','','Paid hours','','Pay','Rota hours']);
+    missedShifts(d,p.id).forEach(function(s){rows.push([p.name,d,DOW[parseD(d).getDay()],s.start,s.end,'','','','',0,'0.00',(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),'0.00','Didn’t clock in','No','No','']);});});});
+  rows.push([]);rows.push(['Weekly totals','','','','','','','','','','Paid hours','','Pay','Rota hours']);
   byName(state.staff).forEach(function(p){var t=totals[p.id]||{h:0,c:0},rh=0;days.forEach(function(d){workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});});
-    if(t.h||rh)rows.push([p.name,'','','','','','','',t.h.toFixed(2),'',t.c.toFixed(2),rh.toFixed(2)]);});
+    if(t.h||rh)rows.push([p.name,'','','','','','','','','',t.h.toFixed(2),'',t.c.toFixed(2),rh.toFixed(2)]);});
   var csv=rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n');
   var name="Roots-timesheets-"+days[0]+".csv";
   if(downloadsApi){downloadsApi.save({filename:name,data:csv}).then(function(){toast('Timesheet exported');}).catch(function(err){if(err&&err.code==='declined')return;showCsv(csv);});}
@@ -325,14 +328,14 @@ function exportXlsx(){var days=weekDays();
     var dayHead=days.map(function(d){var dt=parseD(d);return DOW[dt.getDay()].slice(0,3)+' '+dt.getDate()+'/'+(dt.getMonth()+1);});
     var title='Roots timesheet — week '+rangeTxt(days);
     var sum=[[title],[],['Name','Role','Pay basis'].concat(dayHead,['Total hours','Rota hours','Hourly rate / weekly','Gross pay','Not yet approved'])];
-    var det=[[title],[],['Name','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Unpaid break (mins)','Paid hours','Rate','Pay','Approved','Warnings','Note']];
+    var det=[[title],[],['Name','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Paid from','Paid to','Unpaid break (mins)','Paid hours','Rate','Pay','Approved','Warnings','Note']];
     var colTot=days.map(function(){return 0;}),gh=0,gp=0,grh=0,unappr=0;
     byName(state.staff).forEach(function(p){
       var perDay=[],th=0,tc=0,rh=0,un=0;
       days.forEach(function(d,i){var h=0;
         entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);h+=x.hours;tc+=x.cost;if(!e.approved)un++;
-          det.push([p.name,parseD(d),DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),e.outAt?tOf(e.outAt):'Still clocked in',Math.round(x.breakMin),r2(x.hours),r2(isWeekly(p)?perShift(p,d):num(p.rate)),r2(x.cost),e.approved?'Yes':'No',x.flags.join('; '),e.note||'']);});
-        missedShifts(d,p.id).forEach(function(s){det.push([p.name,parseD(d),DOW[parseD(d).getDay()],s.start,s.end,'','',0,0,'',0,'No','Didn’t clock in','']);});
+          det.push([p.name,parseD(d),DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),e.outAt?tOf(e.outAt):'Still clocked in',tOf(x.paidIn.toISOString()),x.paidOut?tOf(x.paidOut.toISOString()):'',Math.round(x.breakMin),r2(x.hours),r2(isWeekly(p)?perShift(p,d):num(p.rate)),r2(x.cost),e.approved?'Yes':'No',x.flags.join('; '),e.note||'']);});
+        missedShifts(d,p.id).forEach(function(s){det.push([p.name,parseD(d),DOW[parseD(d).getDay()],s.start,s.end,'','','','',0,0,'',0,'No','Didn’t clock in','']);});
         workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});
         perDay.push(h?r2(h):'');colTot[i]+=h;th+=h;});
       if(!th&&!rh)return;
@@ -349,8 +352,8 @@ function exportXlsx(){var days=weekDays();
     var nd=days.length;
     X.utils.book_append_sheet(wb,sheet(sum,[22,14,10].concat(days.map(function(){return 10;}),[12,11,18,12,15]),function(c){
       if(c>=3&&c<3+nd+2)return '0.00';if(c===3+nd+2||c===3+nd+3)return '£#,##0.00';return null;}),'Weekly hours');
-    X.utils.book_append_sheet(wb,sheet(det,[22,12,11,10,10,10,14,10,10,10,11,10,28,30],function(c){
-      if(c===8)return '0.00';if(c===9||c===10)return '£#,##0.00';return null;}),'Every clock-in');
+    X.utils.book_append_sheet(wb,sheet(det,[22,12,11,10,10,10,14,10,10,10,10,10,11,10,28,30],function(c){
+      if(c===10)return '0.00';if(c===11||c===12)return '£#,##0.00';return null;}),'Every clock-in');
     X.writeFile(wb,'Roots-timesheet-week-'+days[0]+'.xlsx');
     toast('Timesheet downloaded'+(unappr?' – '+unappr+' not approved yet':''));
   }).catch(function(){toast('Couldn’t make the Excel file – try Export CSV instead');});
@@ -367,6 +370,7 @@ function clockSettingsModal(){
     '<div class="f2"><div class="f"><label>Manager PIN (to leave the clock-in screen)</label><input class="pinin" inputmode="numeric" maxlength="6" name="managerPin" value="'+esc(C.managerPin)+'" placeholder="not set"></div>'+
     '<div class="f"><label>Count as late after (mins)</label><input type="number" min="0" step="1" name="lateGrace" value="'+esc(C.lateGrace)+'"></div></div>'+
     '<div class="f"><label>Flag missed clock-ins from</label><input type="date" name="startDate" value="'+esc(C.startDate)+'"></div>'+
+    '<label class="chk"><input type="checkbox" name="roundHalfHour"'+(C.roundHalfHour?' checked':'')+'> Round paid times to the nearest o’clock or half past (3:55 → 4:00, 4:08 → 4:00, 4:20 → 4:30)</label>'+
     '<label class="chk"><input type="checkbox" name="payFromShiftStart"'+(C.payFromShiftStart?' checked':'')+'> Don’t pay before the rota start time (clocking in early)</label>'+
     '<label class="chk"><input type="checkbox" name="capAtShiftEnd"'+(C.capAtShiftEnd?' checked':'')+'> Don’t pay after the rota finish time (you add overtime by editing)</label>'+
     '<label class="chk"><input type="checkbox" name="useRotaBreak"'+(C.useRotaBreak?' checked':'')+'> If no break is clocked, take off the rota’d unpaid break</label>'+
@@ -390,7 +394,7 @@ function clockSettingsModal(){
       if(bad){toast(bad);return;}
       state.staff.forEach(function(p){p.pin=pins[p.id];});
       C.managerPin=mp;C.lateGrace=num(b.querySelector('[name=lateGrace]').value);C.startDate=b.querySelector('[name=startDate]').value;
-      C.payFromShiftStart=b.querySelector('[name=payFromShiftStart]').checked;C.capAtShiftEnd=b.querySelector('[name=capAtShiftEnd]').checked;C.useRotaBreak=b.querySelector('[name=useRotaBreak]').checked;
+      C.roundHalfHour=b.querySelector('[name=roundHalfHour]').checked;C.payFromShiftStart=b.querySelector('[name=payFromShiftStart]').checked;C.capAtShiftEnd=b.querySelector('[name=capAtShiftEnd]').checked;C.useRotaBreak=b.querySelector('[name=useRotaBreak]').checked;
       C.phone.enabled=b.querySelector('[name=phoneOn]').checked;C.phone.radius=Math.max(50,Math.min(1000,num(b.querySelector('[name=phoneRadius]').value)||150));
       closeModal();markDirty();render();save();};
   });

@@ -311,3 +311,7 @@ body.names-free .c.first{position:static}
 .btn.bigyes,.btn.bigno{color:#fff;font-weight:800;font-size:17px;padding:14px 20px;flex:1}
 .btn.bigyes{background:#1f7a3f;border-color:#1f7a3f}.btn.bigno{background:#c0362c;border-color:#c0362c}
 .acts .btn.bigyes,.acts .btn.bigno{min-width:120px}
+.acts:has(.bigyes){flex-wrap:wrap}
+.acts:has(.bigyes) .btn{min-width:0}
+.acts:has(.bigyes) .btn[data-m=cancel]:not(.bigno){order:3;flex-basis:100%}
+#modal .box{box-sizing:border-box}

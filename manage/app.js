@@ -98,8 +98,12 @@ function entryCalc(e){
   var live=!outT&&e.date===today,endT=outT||(live?now:inT);
   var s1=inT,s2=endT,ss=null,se=null;
   if(sh){var tt=shiftTimes(sh);ss=tt[0];se=tt[1];if(C.payFromShiftStart&&s1<ss)s1=ss;if(C.capAtShiftEnd&&outT&&s2>se)s2=se;}
-  // Paid times go to the nearest o'clock or half past (e.g. 3:55 -> 4:00, 4:08 -> 4:00, 4:20 -> 4:30). Clocked times are kept as they were.
-  if(C.roundHalfHour){var r30=function(t){return new Date(Math.round(t.getTime()/18e5)*18e5);};s1=r30(s1);if(outT)s2=r30(s2);if(s2<s1)s2=s1;}
+  // Clock-in: nearest o'clock or half past (3:55 -> 4:00, 4:08 -> 4:00, 4:20 -> 4:30).
+  // Clock-out never rounds up: 0-14 min past the hour/half hour goes back down (4:08 -> 4:00), otherwise the actual time (3:45 stays 3:45).
+  // Clocked times are kept as they were.
+  if(C.roundHalfHour){s1=new Date(Math.round(s1.getTime()/18e5)*18e5);
+    if(outT){var fl=Math.floor(s2.getTime()/18e5)*18e5;if(s2.getTime()-fl<15*6e4)s2=new Date(fl);}
+    if(s2<s1)s2=s1;}
   var brk=0,onBreak=false,src='clocked';
   (e.breaks||[]).forEach(function(b){if(!b||!b.s)return;var bs=mf(b.s),be=b.e?mf(b.e):(outT||now);if(!b.e&&!outT)onBreak=true;brk+=Math.max(0,(be-bs)/6e4);});
   if(e.breakMin!=null&&e.breakMin!==''){brk=num(e.breakMin);src='set';}
@@ -228,7 +232,7 @@ function renderTimes(){
   });
   h+='</div></div>';
   h+='<div class="legend"><span><i style="background:#1f7a3f"></i>Approved</span><span><i style="background:#c0362c"></i>Needs checking</span><span><i style="background:#3b82f6"></i>Clocked in now</span>'+
-    '<span>'+(clk().roundHalfHour?'Paid times are rounded to the nearest o’clock or half past. ':'')+'Paid time '+(clk().payFromShiftStart?'starts at the rota start time if someone clocks in early':'starts when someone clocks in')+(clk().capAtShiftEnd?' and stops at the rota finish time':'')+'. Late after '+num(clk().lateGrace)+' min. Click any day to add or fix a time.</span></div>';
+    '<span>'+(clk().roundHalfHour?'Clock-ins are rounded to the nearest o’clock or half past; clock-outs never round up. ':'')+'Paid time '+(clk().payFromShiftStart?'starts at the rota start time if someone clocks in early':'starts when someone clocks in')+(clk().capAtShiftEnd?' and stops at the rota finish time':'')+'. Late after '+num(clk().lateGrace)+' min. Click any day to add or fix a time.</span></div>';
   document.getElementById('root').innerHTML=h;
   setStatus();
 }
@@ -370,7 +374,7 @@ function clockSettingsModal(){
     '<div class="f2"><div class="f"><label>Manager PIN (to leave the clock-in screen)</label><input class="pinin" inputmode="numeric" maxlength="6" name="managerPin" value="'+esc(C.managerPin)+'" placeholder="not set"></div>'+
     '<div class="f"><label>Count as late after (mins)</label><input type="number" min="0" step="1" name="lateGrace" value="'+esc(C.lateGrace)+'"></div></div>'+
     '<div class="f"><label>Flag missed clock-ins from</label><input type="date" name="startDate" value="'+esc(C.startDate)+'"></div>'+
-    '<label class="chk"><input type="checkbox" name="roundHalfHour"'+(C.roundHalfHour?' checked':'')+'> Round paid times to the nearest o’clock or half past (3:55 → 4:00, 4:08 → 4:00, 4:20 → 4:30)</label>'+
+    '<label class="chk"><input type="checkbox" name="roundHalfHour"'+(C.roundHalfHour?' checked':'')+'> Round paid times: clock-ins to the nearest o’clock or half past (3:55 → 4:00, 4:08 → 4:00); clock-outs never round up (4:08 → 4:00, 3:45 stays 3:45)</label>'+
     '<label class="chk"><input type="checkbox" name="payFromShiftStart"'+(C.payFromShiftStart?' checked':'')+'> Don’t pay before the rota start time (clocking in early)</label>'+
     '<label class="chk"><input type="checkbox" name="capAtShiftEnd"'+(C.capAtShiftEnd?' checked':'')+'> Don’t pay after the rota finish time (you add overtime by editing)</label>'+
     '<label class="chk"><input type="checkbox" name="useRotaBreak"'+(C.useRotaBreak?' checked':'')+'> If no break is clocked, take off the rota’d unpaid break</label>'+

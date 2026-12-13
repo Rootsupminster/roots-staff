@@ -1,5 +1,5 @@
 // Roots Manager: phone alerts (stay-later requests). No page caching here – the page always loads fresh.
-// v2: tapping an alert also leaves a note the page picks up when it comes to the front (iPhone doesn't always
+// v3: other pages open directly. v2: tapping an alert also leaves a note the page picks up when it comes to the front (iPhone doesn't always
 // pass the link through when it reopens the app).
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -25,6 +25,8 @@ self.addEventListener('notificationclick', e => {
       const c = await caches.open('roots-alert-click');
       await c.put('last', new Response(JSON.stringify({ url, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
     } catch (_) {}
+    // Links to other pages (e.g. Checks) just open that page
+    if (!url.startsWith(self.registration.scope)) { try { await self.clients.openWindow(url); } catch (_) {} return; }
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const mine = list.filter(c => c.url.startsWith(self.registration.scope));
     if (mine.length) {

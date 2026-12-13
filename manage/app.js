@@ -1017,7 +1017,10 @@ function openExtFromLink(){var id=extOpenId;
   var x=EXT.filter(function(z){return z.id===id;})[0];
   if(!x)return;
   if(x.status!=='pending'){toast('Already '+x.status+(x.decided_name?' by '+x.decided_name:''));return;}
-  var el=document.getElementById('ext-'+id);if(el)el.scrollIntoView({block:'center'});}
+  var p=person(x.staff_id),nm=p?p.name.split(' ')[0]:'Someone';
+  openModal('<h3>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</h3><p>Rota finishes '+esc(ampm(x.rota_end))+(x.reason?'<br>“'+esc(x.reason)+'”':'')+'</p>'+
+    '<div class="acts"><button class="btn" data-m="cancel">Later</button><button class="btn no" data-m="no" style="border-color:#c0362c;color:#c0362c">Decline</button><button class="btn primary" data-m="ok" style="background:#1f7a3f;border-color:#1f7a3f">Approve</button></div>',
+    function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=ok]').onclick=function(){closeModal();extDecide(id,true);};b.querySelector('[data-m=no]').onclick=function(){closeModal();extDecide(id,false);};});}
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 function standaloneApp(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
 function b64u(s){var p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
@@ -1039,6 +1042,15 @@ function alertsOn(){
       .then(function(r){if(!r.data||!r.data.ok)throw 0;alertInfo.here=true;render();toast('Alerts are on – a welcome alert is on its way');});
   }).catch(function(){toast('Couldn’t turn alerts on – try again');});}
 function alertsTest(){sb.rpc('rota_push_test').then(function(r){toast(r.data&&r.data.ok?'Test alert sent – it should pop up in a few seconds':'Couldn’t send a test');},function(){toast('No connection');});}
+// An alert was tapped: open what it points to (message from the alert worker, or the note it left)
+function openFromAlert(url){var id=null;try{id=new URL(url,location.href).searchParams.get('ext');}catch(_){}
+  if(!id)return;extOpenId=id;if(id!=='test'&&view==='clock')return;loadExt().then(function(){openExtFromLink();render();});}
+function checkAlertClick(){if(!window.caches)return;caches.open('roots-alert-click').then(function(c){return c.match('last').then(function(r){if(!r)return;
+  return r.json().then(function(j){c.delete('last');if(j&&Date.now()-j.at<120000)openFromAlert(j.url);});});}).catch(function(){});}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='roots-open'){if(window.caches)caches.open('roots-alert-click').then(function(c){c.delete('last');}).catch(function(){});openFromAlert(e.data.url);}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(checkAlertClick,300);});
+window.addEventListener('focus',function(){setTimeout(checkAlertClick,300);});
+setTimeout(checkAlertClick,800);
 setInterval(function(){if(!document.hidden)loadExt();},30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)loadExt();});
 /* ---------- events ---------- */

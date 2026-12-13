@@ -300,12 +300,12 @@ function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace
 function exportCsv(){var days=weekDays();
   var rows=[['Staff','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Unpaid break (mins)','Paid hours','Hourly rate','Pay','Warnings','Approved','Edited','Note']];
   var totals={};
-  days.forEach(function(d){state.staff.forEach(function(p){entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);
+  days.forEach(function(d){byName(state.staff).forEach(function(p){entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);
     rows.push([p.name,d,DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),tOf(e.outAt),Math.round(x.breakMin),x.hours.toFixed(2),(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),x.cost.toFixed(2),x.flags.join('; '),e.approved?'Yes':'No',e.edited?'Yes':'No',e.note||'']);
     var t=totals[p.id]=totals[p.id]||{h:0,c:0};t.h+=x.hours;t.c+=x.cost;});
     missedShifts(d,p.id).forEach(function(s){rows.push([p.name,d,DOW[parseD(d).getDay()],s.start,s.end,'','',0,'0.00',(isWeekly(p)?perShift(p,d):num(p.rate)).toFixed(2),'0.00','Didn’t clock in','No','No','']);});});});
   rows.push([]);rows.push(['Weekly totals','','','','','','','','Paid hours','','Pay','Rota hours']);
-  state.staff.forEach(function(p){var t=totals[p.id]||{h:0,c:0},rh=0;days.forEach(function(d){workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});});
+  byName(state.staff).forEach(function(p){var t=totals[p.id]||{h:0,c:0},rh=0;days.forEach(function(d){workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});});
     if(t.h||rh)rows.push([p.name,'','','','','','','',t.h.toFixed(2),'',t.c.toFixed(2),rh.toFixed(2)]);});
   var csv=rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n');
   var name="Roots-timesheets-"+days[0]+".csv";
@@ -317,6 +317,7 @@ var xlsxLib=null;
 function loadXlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);if(xlsxLib)return xlsxLib;
   xlsxLib=new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
     sc.onload=function(){window.XLSX?ok(window.XLSX):no();};sc.onerror=function(){xlsxLib=null;no();};document.head.appendChild(sc);});return xlsxLib;}
+function byName(list){return list.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'en-GB',{sensitivity:'base'});});}
 function exportXlsx(){var days=weekDays();
   toast('Preparing the timesheet…');
   loadXlsx().then(function(X){
@@ -326,7 +327,7 @@ function exportXlsx(){var days=weekDays();
     var sum=[[title],[],['Name','Role','Pay basis'].concat(dayHead,['Total hours','Rota hours','Hourly rate / weekly','Gross pay','Not yet approved'])];
     var det=[[title],[],['Name','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Unpaid break (mins)','Paid hours','Rate','Pay','Approved','Warnings','Note']];
     var colTot=days.map(function(){return 0;}),gh=0,gp=0,grh=0,unappr=0;
-    rotaOrder(state.staff).forEach(function(p){
+    byName(state.staff).forEach(function(p){
       var perDay=[],th=0,tc=0,rh=0,un=0;
       days.forEach(function(d,i){var h=0;
         entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);h+=x.hours;tc+=x.cost;if(!e.approved)un++;

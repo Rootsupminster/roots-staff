@@ -307,3 +307,7 @@ body.names-free .c.first{position:static}
 .holrow:hover{background:#faf7f4}.holrow .warn{color:#b7791f}
 @media (max-width:640px){.holtop h2{font-size:24px}.holsearch{min-width:0;width:100%}.holreq .hwhen{width:100%}}
 .f .holdays label.hd{display:inline-flex;flex-direction:row;white-space:nowrap;margin:0;font-weight:600;color:#3a322c;text-transform:none;letter-spacing:0;width:auto}
+.extreq .btn.no{background:#c0362c;border-color:#c0362c;color:#fff}
+.btn.bigyes,.btn.bigno{color:#fff;font-weight:800;font-size:17px;padding:14px 20px;flex:1}
+.btn.bigyes{background:#1f7a3f;border-color:#1f7a3f}.btn.bigno{background:#c0362c;border-color:#c0362c}
+.acts .btn.bigyes,.acts .btn.bigno{min-width:120px}

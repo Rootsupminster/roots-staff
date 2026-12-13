@@ -1004,7 +1004,7 @@ function extBarHtml(){
     var today=x.day===todayS();
     h+='<div class="extreq'+(x.id===extOpenId?' hl':'')+'" id="ext-'+esc(x.id)+'"><div class="et"><b>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</b>'+
       '<span>'+(today?'Today':(function(){var d=parseD(x.day);return DOW[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()];})())+' · rota finishes '+esc(ampm(x.rota_end))+(x.reason?' · “'+esc(x.reason)+'”':'')+'</span></div>'+
-      (readOnly?'':'<div class="eb"><button class="btn no" data-act="extno" data-id="'+esc(x.id)+'">Decline</button><button class="btn yes" data-act="extok" data-id="'+esc(x.id)+'">Approve</button></div>')+'</div>';});
+      (readOnly?'':'<div class="eb"><button class="btn no" data-act="extno" data-id="'+esc(x.id)+'">✗ Decline</button><button class="btn yes" data-act="extok" data-id="'+esc(x.id)+'">✓ Approve</button></div>')+'</div>';});
   if(alertInfo&&alertInfo.on&&alertInfo.here===true&&view==='times')h+='<div class="extok">🔔 Stay-later alerts are on for this phone · <a href="#" data-act="alerttest">send a test alert</a></div>';
   return h;}
 function extDecide(id,ok){var x=EXT.filter(function(z){return z.id===id;})[0];
@@ -1013,13 +1013,13 @@ function extDecide(id,ok){var x=EXT.filter(function(z){return z.id===id;})[0];
     if(x){x.status=ok?'approved':'declined';x.decided_name='you';}render();loadExt();},function(){toast('No connection – try again');});}
 function openExtFromLink(){var id=extOpenId;
   try{history.replaceState(null,'',location.pathname);}catch(_){}
-  if(id==='test'){openModal('<h3>Test alert ✓</h3><p>This is how it works: when someone asks to stay later, their request appears at the top of this page with <b>Approve</b> and <b>Decline</b> buttons.</p><p>Nothing to do for this test.</p><div class="acts"><button class="btn primary" data-m="cancel">OK</button></div>',function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;});return;}
+  if(id==='test'){openModal('<h3>Test alert ✓</h3><p>This is how it works: when someone asks to stay later, their request appears at the top of this page with <b>Approve</b> and <b>Decline</b> buttons.</p><p>Nothing to do for this test – these buttons just close it.</p><div class="acts"><button class="btn bigno" data-m="cancel">✗ Decline</button><button class="btn bigyes" data-m="ok">✓ Approve</button></div>',function(b){b.querySelector('[data-m=cancel]').onclick=function(){closeModal();toast('Test only – nothing declined');};b.querySelector('[data-m=ok]').onclick=function(){closeModal();toast('Test only – nothing approved');};});return;}
   var x=EXT.filter(function(z){return z.id===id;})[0];
   if(!x)return;
   if(x.status!=='pending'){toast('Already '+x.status+(x.decided_name?' by '+x.decided_name:''));return;}
   var p=person(x.staff_id),nm=p?p.name.split(' ')[0]:'Someone';
   openModal('<h3>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</h3><p>Rota finishes '+esc(ampm(x.rota_end))+(x.reason?'<br>“'+esc(x.reason)+'”':'')+'</p>'+
-    '<div class="acts"><button class="btn" data-m="cancel">Later</button><button class="btn no" data-m="no" style="border-color:#c0362c;color:#c0362c">Decline</button><button class="btn primary" data-m="ok" style="background:#1f7a3f;border-color:#1f7a3f">Approve</button></div>',
+    '<div class="acts"><button class="btn" data-m="cancel">Later</button><button class="btn bigno" data-m="no">✗ Decline</button><button class="btn bigyes" data-m="ok">✓ Approve</button></div>',
     function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=ok]').onclick=function(){closeModal();extDecide(id,true);};b.querySelector('[data-m=no]').onclick=function(){closeModal();extDecide(id,false);};});}
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 function standaloneApp(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}

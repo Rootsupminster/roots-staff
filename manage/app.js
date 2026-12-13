@@ -195,6 +195,7 @@ function renderTimes(){
     '<button class="btn" data-act="today">This week</button><div class="spacer"></div>'+
     '<button class="btn" data-act="tadd" data-date="'+(days.indexOf(today)>-1?today:days[0])+'" data-staff="">+ Add time</button>'+
     '<button class="btn" data-act="approveweek"'+(toApprove?'':' disabled')+'>✓ Approve week'+(toApprove?' ('+toApprove+')':'')+'</button>'+
+    '<button class="btn primary" data-act="exportxlsx" title="Excel file for the accounts: everyone’s hours for this week">⬇ Download timesheet</button>'+
     '<button class="btn" data-act="exportcsv">Export CSV</button>'+
     '<button class="btn" data-act="clocksettings">⚙ PINs &amp; clock rules</button></div>';
   h+=dbNotice();
@@ -310,6 +311,48 @@ function exportCsv(){var days=weekDays();
   var name="Roots-timesheets-"+days[0]+".csv";
   if(downloadsApi){downloadsApi.save({filename:name,data:csv}).then(function(){toast('Timesheet exported');}).catch(function(err){if(err&&err.code==='declined')return;showCsv(csv);});}
   else showCsv(csv);
+}
+/* Excel timesheet for the accounts: sheet 1 = one row per person (hours each day, total, rate, pay); sheet 2 = every clock-in. */
+var xlsxLib=null;
+function loadXlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);if(xlsxLib)return xlsxLib;
+  xlsxLib=new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload=function(){window.XLSX?ok(window.XLSX):no();};sc.onerror=function(){xlsxLib=null;no();};document.head.appendChild(sc);});return xlsxLib;}
+function exportXlsx(){var days=weekDays();
+  toast('Preparing the timesheet…');
+  loadXlsx().then(function(X){
+    var r2=function(n){return Math.round(n*100)/100;};
+    var dayHead=days.map(function(d){var dt=parseD(d);return DOW[dt.getDay()].slice(0,3)+' '+dt.getDate()+'/'+(dt.getMonth()+1);});
+    var title='Roots timesheet — week '+rangeTxt(days);
+    var sum=[[title],[],['Name','Role','Pay basis'].concat(dayHead,['Total hours','Rota hours','Hourly rate / weekly','Gross pay','Not yet approved'])];
+    var det=[[title],[],['Name','Date','Day','Rota start','Rota finish','Clocked in','Clocked out','Unpaid break (mins)','Paid hours','Rate','Pay','Approved','Warnings','Note']];
+    var colTot=days.map(function(){return 0;}),gh=0,gp=0,grh=0,unappr=0;
+    rotaOrder(state.staff).forEach(function(p){
+      var perDay=[],th=0,tc=0,rh=0,un=0;
+      days.forEach(function(d,i){var h=0;
+        entriesOn(d,p.id).forEach(function(e){var x=entryCalc(e);h+=x.hours;tc+=x.cost;if(!e.approved)un++;
+          det.push([p.name,parseD(d),DOW[parseD(d).getDay()],x.shift?x.shift.start:'',x.shift?x.shift.end:'',tOf(e.inAt),e.outAt?tOf(e.outAt):'Still clocked in',Math.round(x.breakMin),r2(x.hours),r2(isWeekly(p)?perShift(p,d):num(p.rate)),r2(x.cost),e.approved?'Yes':'No',x.flags.join('; '),e.note||'']);});
+        missedShifts(d,p.id).forEach(function(s){det.push([p.name,parseD(d),DOW[parseD(d).getDay()],s.start,s.end,'','',0,0,'',0,'No','Didn’t clock in','']);});
+        workShifts(d,p.id).forEach(function(s){rh+=shiftHours(s);});
+        perDay.push(h?r2(h):'');colTot[i]+=h;th+=h;});
+      if(!th&&!rh)return;
+      gh+=th;gp+=tc;grh+=rh;unappr+=un;
+      sum.push([p.name,role(p.role).name||'',isWeekly(p)?'Weekly':'Hourly'].concat(perDay,[r2(th),r2(rh),r2(isWeekly(p)?num(p.weekly):num(p.rate)),r2(tc),un||'']));});
+    sum.push(['Total','',''].concat(colTot.map(r2),[r2(gh),r2(grh),'',r2(gp),unappr||'']));
+    sum.push([]);
+    sum.push([unappr?unappr+' clock-in'+(unappr===1?' is':'s are')+' not approved yet, so figures may still change.':'All clock-ins for this week are approved.']);
+    sum.push(['Hours are paid hours after unpaid breaks. Gross pay is before tax, NI and pension. Weekly-paid staff show their weekly amount as the rate.']);
+    var wb=X.utils.book_new();
+    function sheet(rows,cols,fmt){var ws=X.utils.aoa_to_sheet(rows,{cellDates:true});ws['!cols']=cols.map(function(w){return {wch:w};});
+      Object.keys(ws).forEach(function(k){if(k[0]==='!')return;var c=ws[k],col=X.utils.decode_cell(k).c,row=X.utils.decode_cell(k).r;if(row<3)return;var f=fmt(col);
+        if(c.t==='n'&&f)c.z=f;if(c.t==='d')c.z='dd/mm/yyyy';});return ws;}
+    var nd=days.length;
+    X.utils.book_append_sheet(wb,sheet(sum,[22,14,10].concat(days.map(function(){return 10;}),[12,11,18,12,15]),function(c){
+      if(c>=3&&c<3+nd+2)return '0.00';if(c===3+nd+2||c===3+nd+3)return '£#,##0.00';return null;}),'Weekly hours');
+    X.utils.book_append_sheet(wb,sheet(det,[22,12,11,10,10,10,14,10,10,10,11,10,28,30],function(c){
+      if(c===8)return '0.00';if(c===9||c===10)return '£#,##0.00';return null;}),'Every clock-in');
+    X.writeFile(wb,'Roots-timesheet-week-'+days[0]+'.xlsx');
+    toast('Timesheet downloaded'+(unappr?' – '+unappr+' not approved yet':''));
+  }).catch(function(){toast('Couldn’t make the Excel file – try Export CSV instead');});
 }
 function showCsv(csv){openModal('<h3>Timesheet CSV</h3><div class="hint" style="margin:0 0 10px">Copy this and paste it into Excel or Google Sheets.</div><textarea class="csvbox" readonly>'+esc(csv)+'</textarea><div class="acts"><button class="btn" data-m="copy">Copy</button><button class="btn primary" data-m="cancel">Done</button></div>',
   function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=copy]').onclick=function(){var t=b.querySelector('textarea');t.select();
@@ -812,6 +855,7 @@ document.addEventListener('click',function(e){
     case 'tedit':e.stopPropagation();var en=findEntry(t.dataset.id,t.dataset.date);if(en&&!readOnly)entryModal(en);break;
     case 'approveweek':if(!readOnly)approveWeek();break;
     case 'exportcsv':exportCsv();break;
+    case 'exportxlsx':exportXlsx();break;
     case 'clocksettings':clockSettingsModal();break;
     case 'ktile':kioskTap(t.dataset.id);break;
     case 'kmanager':kioskManager();break;

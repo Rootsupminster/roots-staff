@@ -74,7 +74,13 @@ h2{font:700 15px/1.2 Montserrat,sans-serif;margin:22px 0 8px;color:var(--mut);te
 .clk .cs b{color:var(--ink)}
 .clk .cs .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1f9d55;margin-right:6px;vertical-align:1px}
 .clk .cs .dot.brk{background:#e0a100}
-.cbtns{display:flex;gap:10px}
+.cbtns{display:flex;gap:10px;flex-wrap:wrap}
+.cbtns button.late{flex-basis:100%;background:#fff;color:#b9531a;border:2px solid #b9531a;min-height:48px;font-size:16px;padding:12px}
+.extst{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:14px}.extst.wait{background:#fff7e0;color:#6b4e00}.extst.ok{background:#e7f6ec;color:#1f6b3a}.extst.no{background:#fdecea;color:#a12a20}
+.lateform{margin-top:12px;padding:12px;border-radius:14px;background:#faf5f0;display:flex;flex-direction:column;gap:10px}
+.lateform select,.lateform input{font:inherit;font-size:17px;padding:12px;border:1px solid #d9cfc6;border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
+.lf-b{display:flex;gap:10px}.lf-b button{flex:1;border:0;border-radius:12px;padding:14px;font-weight:900;font-size:16px}
+.lf-no{background:#eee;color:#333}.lf-go{background:#b9531a;color:#fff}.lf-msg{color:#a12a20;font-size:14px}
 .cbtns button{flex:1;border:0;border-radius:14px;padding:16px 10px;font-weight:900;font-size:17px;color:#fff;background:#1f9d55;min-height:56px}
 .cbtns button.out{background:#b42318}.cbtns button.brk{background:#e8a500;color:#1f2a37}
 .cbtns button.sure{outline:3px solid #1f2a37;outline-offset:2px}
@@ -283,9 +289,9 @@ async function showApp(){
 async function showMine(){
   S.wide=false;
   const t=today(),from=weekOf(t),to=add(from,55);
-  const [r,ck]=await Promise.all([getRange(from,to),rpc('rota_my_clock',{p_token:S.token}).catch(()=>null)]);if(!r)return;S.updated=updTxt(r);
-  S.clock=ck;
-  const mine=r.shifts.filter(x=>x.staff===S.me.id&&x.type!=='leave');
+  const [r,ck,ex]=await Promise.all([getRange(from,to),rpc('rota_my_clock',{p_token:S.token}).catch(()=>null),rpc('rota_my_extension',{p_token:S.token}).catch(()=>null)]);if(!r)return;S.updated=updTxt(r);
+  S.clock=ck;S.ext=ex&&ex.ok?ex.ext||null:null;
+  const mine=r.shifts.filter(x=>x.staff===S.me.id&&x.type!=='leave');S.mine=mine;
   const upcoming=mine.filter(x=>x.date>t||(x.date===t&&mins(x.end)>nowMins()));
   const nx=upcoming[0];
   let h='<h1>My shifts</h1>'+clockHtml(S.clock,r,mine);
@@ -364,10 +370,35 @@ function clockHtml(c,r,mine){
   else{line=st==='done'?'You clocked out at <b>'+esc(hhmm(c.outAt))+'</b>.':'You’re not clocked in.';
     line+=' '+(todays.length?'Today: '+todays.map(x=>esc(x.start)+'–'+esc(x.end)).join(', '):'You’re not on the rota today.');
     btns='<button data-ck="in">Clock in</button>';}
+  if((st==='in'||st==='break')&&todays.length)btns+='<button class="late" data-late="1">Ask to stay later</button>';
+  line+=extLine();
   return '<div class="clk" id="clk"><div class="ct"><b>Clock in / out</b><span id="clk-now">'+hhmm(new Date().toISOString())+'</span></div><div class="cs">'+line+'</div><div class="cbtns">'+btns+'</div><div class="cmsg" id="cmsg">You need to be at Roots. Your phone will ask to use your location.</div></div>';
 }
+function ampm(t){const q=String(t||'').split(':').map(Number);const h=((q[0]+11)%12)+1;return h+(q[1]?':'+pad(q[1]):'')+(q[0]<12?'am':'pm');}
+function extLine(){const x=S.ext;if(!x)return '';
+  if(x.status==='pending')return '<div class="extst wait">⏳ You asked to stay until <b>'+esc(ampm(x.new_end))+'</b> – waiting for a manager.</div>';
+  if(x.status==='approved')return '<div class="extst ok">✓ Staying until <b>'+esc(ampm(x.new_end))+'</b> approved'+(x.by?' by '+esc(String(x.by).split(' ')[0]):'')+'.</div>';
+  return '<div class="extst no">✗ Staying until '+esc(ampm(x.new_end))+' wasn’t approved'+(x.by&&x.by!=='Replaced by a new request'?' ('+esc(String(x.by).split(' ')[0])+')':'')+'. Please finish at your rota time.</div>';}
+function lateForm(){const t=today(),sh=(S.mine||[]).filter(x=>x.date===t).sort((a,b)=>a.end<b.end?1:-1)[0];if(!sh)return;
+  const [h,m]=sh.end.split(':').map(Number);let opts='';
+  for(let k=1;k<=8;k++){const mm=h*60+m+k*30;const hh=Math.floor(mm/60)%24,mi=mm%60;const v=pad(hh)+':'+pad(mi);opts+='<option value="'+v+'"'+(k===2?' selected':'')+'>'+ampm(v)+'</option>';}
+  const box=app.querySelector('#clk');let f=box.querySelector('.lateform');if(f){f.remove();return;}
+  f=document.createElement('div');f.className='lateform';
+  f.innerHTML='<div class="lf-t">Your rota finishes at <b>'+esc(ampm(sh.end))+'</b>. Stay until:</div><select id="lf-until">'+opts+'</select>'+
+    '<input id="lf-why" maxlength="120" placeholder="Why? e.g. big table still in, covering a break">'+
+    '<div class="lf-b"><button class="lf-no" type="button">Cancel</button><button class="lf-go" type="button">Send to manager</button></div><div class="lf-msg"></div>';
+  box.querySelector('.cbtns').after(f);
+  f.querySelector('.lf-no').onclick=()=>f.remove();
+  f.querySelector('.lf-go').onclick=async(ev)=>{const b=ev.target;b.disabled=true;b.textContent='Sending…';const msg=f.querySelector('.lf-msg');
+    try{const r=await rpc('rota_request_extension',{p_token:S.token,p_until:f.querySelector('#lf-until').value,p_reason:f.querySelector('#lf-why').value.trim()});
+      if(r.ok){S.ext={status:'pending',new_end:f.querySelector('#lf-until').value};await showApp();clockMsg('Sent ✓ A manager has been alerted. You’ll see their answer here.','ok');return;}
+      if(r.error==='session')return logout(true);
+      msg.textContent={no_shift:'You’re not on the rota today, so there’s nothing to extend.',not_later:'Pick a time after your rota finish.',too_soon:'You’ve just sent one – wait a minute before sending another.'}[r.error]||'Something went wrong, try again.';}
+    catch(e){msg.textContent='No connection. Check your signal and try again.';}
+    b.disabled=false;b.textContent='Send to manager';};}
 function bindClock(){
   const box=app.querySelector('#clk');if(!box)return;
+  const lb=box.querySelector('[data-late]');if(lb)lb.addEventListener('click',lateForm);
   box.querySelectorAll('[data-ck]').forEach(b=>b.addEventListener('click',()=>{
     const a=b.dataset.ck;
     if(a==='out'&&!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to clock out';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='Clock out';}},4000);return;}

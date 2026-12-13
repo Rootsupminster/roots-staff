@@ -45,7 +45,7 @@ var KIOSK_KEY='roots-kiosk';
 var pinFails=0, pinLockUntil=0, kioskIdleT=null;
 
 function ensureClock(){var c=state.settings.clock||{};
-  state.settings.clock={roundHalfHour:c.roundHalfHour!==false,payFromShiftStart:c.payFromShiftStart!==false,capAtShiftEnd:!!c.capAtShiftEnd,useRotaBreak:c.useRotaBreak!==false,
+  state.settings.clock={otNeedsApproval:c.otNeedsApproval!==false,otFrom:c.otFrom||'2026-12-13',roundHalfHour:c.roundHalfHour!==false,payFromShiftStart:c.payFromShiftStart!==false,capAtShiftEnd:!!c.capAtShiftEnd,useRotaBreak:c.useRotaBreak!==false,
     lateGrace:c.lateGrace==null||c.lateGrace===''?5:num(c.lateGrace),managerPin:c.managerPin||'',startDate:c.startDate||'',
     phone:{enabled:!(c.phone&&c.phone.enabled===false),lat:(c.phone&&c.phone.lat)||51.5533222,lng:(c.phone&&c.phone.lng)||0.2472603,radius:(c.phone&&num(c.phone.radius))||150}};}
 function clk(){if(!state.settings.clock)ensureClock();return state.settings.clock;}
@@ -97,7 +97,13 @@ function entryCalc(e){
   var C=clk(),now=mf(Date.now()),sh=matchShift(e),inT=mf(e.inAt),outT=e.outAt?mf(e.outAt):null,today=todayS();
   var live=!outT&&e.date===today,endT=outT||(live?now:inT);
   var s1=inT,s2=endT,ss=null,se=null;
-  if(sh){var tt=shiftTimes(sh);ss=tt[0];se=tt[1];if(C.payFromShiftStart&&s1<ss)s1=ss;if(C.capAtShiftEnd&&outT&&s2>se)s2=se;}
+  var ot=null; // stay-later: null | 'approved' | 'manager' | 'unpaid'
+  if(sh){var tt=shiftTimes(sh);ss=tt[0];se=tt[1];if(C.payFromShiftStart&&s1<ss)s1=ss;
+    if(outT&&s2>se){var needOk=C.capAtShiftEnd||(C.otNeedsApproval&&e.date>=(C.otFrom||''));
+      if(e.otOk)ot='manager';
+      else{var ax=extFor(e.staffId,e.date);
+        if(ax){ot='approved';var lim=dtOf(e.date,ax.new_end);if(lim<=ss)lim=new Date(lim.getTime()+864e5);if(s2>lim)s2=lim;}
+        else if(needOk){ot='unpaid';s2=se;}}}}
   // Clock-in: nearest o'clock or half past (3:55 -> 4:00, 4:08 -> 4:00, 4:20 -> 4:30).
   // Clock-out never rounds up: 0-14 min past the hour/half hour goes back down (4:08 -> 4:00), otherwise the actual time (3:45 stays 3:45).
   // Clocked times are kept as they were.
@@ -113,9 +119,9 @@ function entryCalc(e){
   if(!sh)flags.push('Not on rota');
   else{if(inT-ss>g)flags.push('Late '+minsTxt((inT-ss)/6e4));
     if(outT&&se-outT>g)flags.push('Left '+minsTxt((se-outT)/6e4)+' early');
-    if(outT&&outT-se>g)flags.push('Stayed '+minsTxt((outT-se)/6e4)+' late');}
+    if(outT&&outT-se>g)flags.push('Stayed '+minsTxt((outT-se)/6e4)+' late'+(ot==='unpaid'?' – not approved, not paid':''));}
   if(!outT&&!live)flags.push('No clock-out');
-  return {paidIn:s1,paidOut:outT?s2:null,shift:sh,hours:hours,cost:p?(isWeekly(p)?(hours>0?perShift(p,e.date)*onCost():0):hours*num(p.rate)*onCost()):0,breakMin:brk,breakSrc:src,onBreak:onBreak,live:live,missingOut:!outT&&!live,flags:flags};
+  return {ot:ot,paidIn:s1,paidOut:outT?s2:null,shift:sh,hours:hours,cost:p?(isWeekly(p)?(hours>0?perShift(p,e.date)*onCost():0):hours*num(p.rate)*onCost()):0,breakMin:brk,breakSrc:src,onBreak:onBreak,live:live,missingOut:!outT&&!live,flags:flags};
 }
 function staffStatus(staffId){var o=openEntry(staffId);if(o){var c=entryCalc(o);return {st:c.onBreak?'break':'in',e:o};}
   var done=entriesOn(todayS(),staffId).filter(function(e){return e.outAt;});return done.length?{st:'done',e:done[done.length-1]}:{st:'out',e:null};}
@@ -168,7 +174,8 @@ function makeDb(sb){
 }
 
 /* ---------- shared header ---------- */
-function headerHtml(){
+function headerHtml(){return headerHtml0()+extBarHtml();}
+function headerHtml0(){
   return '<header class="top"><div class="brand"><img src="'+LOGO+'" alt="'+esc(state.settings.venue||"Roots")+'"><span class="sub">Rota &amp; Labour</span></div>'+
     '<nav class="tabs"><button data-act="view-rota" class="'+(view==='rota'?'on':'')+'">Rota</button><button data-act="view-times" class="'+(view==='times'?'on':'')+'">Timesheets</button><button data-act="view-staff" class="'+(view==='staff'?'on':'')+'">Staff</button><button data-act="view-clock">Clock-in screen ↗</button><button data-act="view-checks">Checks ↗</button></nav>'+
     '<div class="spacer"></div><span id="status" class="status"></span>'+
@@ -247,7 +254,7 @@ function tsCellHtml(d,p,ready){
       '<div class="t">'+tOf(e.inAt)+' – '+(e.outAt?tOf(e.outAt):(x.live?(x.onBreak?'on break':'in now'):'??'))+(e.approved?' <span class="tick">✓</span>':'')+'</div>'+
       ((x.paidIn&&tOf(x.paidIn.toISOString())!==tOf(e.inAt))||(x.paidOut&&tOf(x.paidOut.toISOString())!==tOf(e.outAt))?'<div class="r">Paid '+tOf(x.paidIn.toISOString())+' – '+(x.paidOut?tOf(x.paidOut.toISOString()):'…')+'</div>':'')+
       '<div class="r">'+hm(x.hours)+' paid'+(x.breakMin>=1?' · '+minsTxt(x.breakMin)+' break'+(x.breakSrc==='rota'?' (rota)':''):'')+(e.edited?' · edited':'')+(e.src==='phone'?' · 📱 phone':'')+'</div>'+
-      (x.flags.length?'<div class="w">⚠ '+esc(x.flags.join(', '))+'</div>':'')+'</div>';});
+      (x.flags.length?'<div class="w">⚠ '+esc(x.flags.join(', '))+'</div>':'')+extCardTxt(e,x)+'</div>';});
   miss.forEach(function(s){h+='<div class="card tcard warn miss" data-act="tadd" data-date="'+d+'" data-staff="'+p.id+'" data-shift="'+esc(s.id)+'"><div class="w">⚠ Didn’t clock in</div><div class="r">Rota’d '+esc(s.start)+'–'+esc(s.end)+' · add time</div></div>';});
   if(!readOnly)h+='<span class="plus">+</span>';
   return h+'</div>';
@@ -270,6 +277,7 @@ function entryModal(existing,defaults){
     '<div class="f"><label>Unpaid break (mins)</label><input type="number" min="0" step="5" name="breakMin" value="'+(e&&e.breakMin!=null&&e.breakMin!==''?esc(e.breakMin):'')+'" placeholder="'+(x?'blank = '+(x.breakSrc==='set'?'clocked breaks':(x.breakSrc==='rota'?'rota break ('+Math.round(x.breakMin)+'m)':'clocked breaks ('+Math.round(x.breakMin)+'m)')):'blank = rota break')+'"></div>'+
     '<div class="f"><label>Note</label><input name="note" value="'+esc(e&&e.note||'')+'" placeholder="e.g. stayed late for a delivery"></div>'+
     '<label class="chk"><input type="checkbox" name="approved"'+(e&&e.approved?' checked':'')+'> Approved</label>'+
+    '<label class="chk"><input type="checkbox" name="otOk"'+(e&&e.otOk?' checked':'')+'> Pay time after the rota finish (staying late approved)</label>'+
     '<div class="hint" id="tcalc"></div>'+
     '<div class="acts">'+(isNew?'':'<button class="btn danger left" data-m="del">Delete</button>')+'<button class="btn" data-m="rota">Use rota times</button><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">'+(isNew?'Add':'Save')+'</button></div>',
   function(b){
@@ -279,7 +287,7 @@ function entryModal(existing,defaults){
       if(e&&!e.edited&&e.src!=='manager'){n.origIn=e.inAt;n.origOut=e.outAt||null;}
       n.staffId=val('staffId');n.date=d;var a=dtOf(d,i);n.inAt=a.toISOString();
       if(o){var z=dtOf(d,o);if(z<=a)z=new Date(z.getTime()+864e5);n.outAt=z.toISOString();(n.breaks||[]).forEach(function(bk){if(!bk.e)bk.e=n.outAt;});}else n.outAt=null;
-      var bm=val('breakMin');n.breakMin=bm===''?null:num(bm);n.note=val('note');n.approved=b.querySelector('[name=approved]').checked;
+      var bm=val('breakMin');n.breakMin=bm===''?null:num(bm);n.note=val('note');n.approved=b.querySelector('[name=approved]').checked;n.otOk=b.querySelector('[name=otOk]').checked;
       if(!e||e.staffId!==n.staffId||e.date!==n.date)n.shiftId='';
       n.edited=!isNew;n.editedAt=new Date().toISOString();return n;}
     function upd(){var n=build(),el=b.querySelector('#tcalc');if(!n){el.textContent='';return;}var c=entryCalc(n);
@@ -327,7 +335,7 @@ function loadXlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);if(xlsxLi
 function byName(list){return list.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'en-GB',{sensitivity:'base'});});}
 function exportXlsx(){var days=weekDays();
   toast('Preparing the timesheet…');
-  loadXlsx().then(function(X){
+  loadExt().then(loadXlsx).then(function(X){
     var r2=function(n){return Math.round(n*100)/100;};
     var dayHead=days.map(function(d){var dt=parseD(d);return DOW[dt.getDay()].slice(0,3)+' '+dt.getDate()+'/'+(dt.getMonth()+1);});
     var title='Roots timesheet — week '+rangeTxt(days);
@@ -374,6 +382,7 @@ function clockSettingsModal(){
     '<div class="f2"><div class="f"><label>Manager PIN (to leave the clock-in screen)</label><input class="pinin" inputmode="numeric" maxlength="6" name="managerPin" value="'+esc(C.managerPin)+'" placeholder="not set"></div>'+
     '<div class="f"><label>Count as late after (mins)</label><input type="number" min="0" step="1" name="lateGrace" value="'+esc(C.lateGrace)+'"></div></div>'+
     '<div class="f"><label>Flag missed clock-ins from</label><input type="date" name="startDate" value="'+esc(C.startDate)+'"></div>'+
+    '<label class="chk"><input type="checkbox" name="otNeedsApproval"'+(C.otNeedsApproval?' checked':'')+'> Only pay time after the rota finish if a manager approved staying late</label>'+
     '<label class="chk"><input type="checkbox" name="roundHalfHour"'+(C.roundHalfHour?' checked':'')+'> Round paid times: clock-ins to the nearest o’clock or half past (3:55 → 4:00, 4:08 → 4:00); clock-outs never round up (4:08 → 4:00, 3:45 stays 3:45)</label>'+
     '<label class="chk"><input type="checkbox" name="payFromShiftStart"'+(C.payFromShiftStart?' checked':'')+'> Don’t pay before the rota start time (clocking in early)</label>'+
     '<label class="chk"><input type="checkbox" name="capAtShiftEnd"'+(C.capAtShiftEnd?' checked':'')+'> Don’t pay after the rota finish time (you add overtime by editing)</label>'+
@@ -398,7 +407,7 @@ function clockSettingsModal(){
       if(bad){toast(bad);return;}
       state.staff.forEach(function(p){p.pin=pins[p.id];});
       C.managerPin=mp;C.lateGrace=num(b.querySelector('[name=lateGrace]').value);C.startDate=b.querySelector('[name=startDate]').value;
-      C.roundHalfHour=b.querySelector('[name=roundHalfHour]').checked;C.payFromShiftStart=b.querySelector('[name=payFromShiftStart]').checked;C.capAtShiftEnd=b.querySelector('[name=capAtShiftEnd]').checked;C.useRotaBreak=b.querySelector('[name=useRotaBreak]').checked;
+      C.roundHalfHour=b.querySelector('[name=roundHalfHour]').checked;C.otNeedsApproval=b.querySelector('[name=otNeedsApproval]').checked;C.payFromShiftStart=b.querySelector('[name=payFromShiftStart]').checked;C.capAtShiftEnd=b.querySelector('[name=capAtShiftEnd]').checked;C.useRotaBreak=b.querySelector('[name=useRotaBreak]').checked;
       C.phone.enabled=b.querySelector('[name=phoneOn]').checked;C.phone.radius=Math.max(50,Math.min(1000,num(b.querySelector('[name=phoneRadius]').value)||150));
       closeModal();markDirty();render();save();};
   });
@@ -481,7 +490,7 @@ function kioskManager(){var mp=clk().managerPin;
 function enterKiosk(){try{localStorage.setItem(KIOSK_KEY,'1');}catch(_){}view='clock';nav();
   try{var el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().catch(function(){});}catch(_){}}
 
-function nav(){syncWatch();setHash();render();}
+function nav(){setTimeout(loadExt,0);syncWatch();setHash();render();}
 function render(){
   document.body.className=(view==='clock'?'kiosk-mode':'')+(namesPinned()?'':' names-free');
   if(view==='clock')return renderKiosk();
@@ -843,6 +852,68 @@ setInterval(function(){
     else setStatus((v.updated_by||'Another manager')+' saved changes – save to see them');});
 },30000);
 
+/* ---------- stay-later requests + phone alerts ---------- */
+var EXT=[],extLoaded=false,alertInfo=null,extOpenId=(function(){try{return new URLSearchParams(location.search).get('ext');}catch(_){return null;}})();
+var VAPID_FALLBACK='BBuXuKzfJwwsLkmZQ2kOvomBDfWjJqLTkDYr62xPFa0J5ZohYDCr2K3rOQEF8iP3RyieArp2nDQmTB48VGfNhTs';
+function extFor(staffId,date){var a=null;EXT.forEach(function(x){if(x.staff_id===staffId&&x.day===date&&x.status==='approved'&&(!a||x.new_end>a.new_end))a=x;});return a;}
+function ampm(t){var q=String(t||'').split(':').map(Number);if(isNaN(q[0]))return t||'';var h=((q[0]+11)%12)+1;return h+(q[1]?':'+String(q[1]).padStart(2,'0'):'')+(q[0]<12?'am':'pm');}
+function extCardTxt(e,x){if(x.ot==='approved'){var a=extFor(e.staffId,e.date);return '<div class="r">✓ Stay late approved to '+esc(ampm(a.new_end))+(a.decided_name?' ('+esc(a.decided_name)+')':'')+'</div>';}
+  if(x.ot==='manager')return '<div class="r">✓ Late finish paid (manager)</div>';
+  var pend=EXT.filter(function(z){return z.staff_id===e.staffId&&z.day===e.date&&z.status==='pending';})[0];
+  if(pend)return '<div class="r">⏳ Asked to stay to '+esc(ampm(pend.new_end))+'</div>';
+  return '';}
+function loadExt(){if(!state||!state.staff)return Promise.resolve();
+  var from=addDays(todayS(),-21),to=addDays(todayS(),7);
+  if(viewStart){if(viewStart<from)from=viewStart;var ve=addDays(viewStart,7);if(ve>to)to=ve;}
+  return sb.rpc('rota_ext_list',{p_from:from,p_to:to}).then(function(r){var d=r.data;if(!d||!d.ok)return;
+    var before=JSON.stringify(EXT);EXT=d.list||[];var first=!extLoaded;extLoaded=true;
+    if(before!==JSON.stringify(EXT)&&!document.querySelector('#modal .box')&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))render();
+    if(first&&extOpenId)openExtFromLink();},function(){});}
+function extBarHtml(){
+  var h='';
+  if(alertInfo&&alertInfo.on&&alertInfo.here!==true)h+='<div class="extalert"><span>🔔 Get a phone alert when someone asks to stay later than their rota.</span><button class="btn primary" data-act="alerton">Turn on alerts</button></div>';
+  var pend=EXT.filter(function(x){return x.status==='pending';});
+  pend.forEach(function(x){var p=person(x.staff_id);var nm=p?p.name.split(' ')[0]:'Someone';
+    var today=x.day===todayS();
+    h+='<div class="extreq'+(x.id===extOpenId?' hl':'')+'" id="ext-'+esc(x.id)+'"><div class="et"><b>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</b>'+
+      '<span>'+(today?'Today':(function(){var d=parseD(x.day);return DOW[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()];})())+' · rota finishes '+esc(ampm(x.rota_end))+(x.reason?' · “'+esc(x.reason)+'”':'')+'</span></div>'+
+      (readOnly?'':'<div class="eb"><button class="btn no" data-act="extno" data-id="'+esc(x.id)+'">Decline</button><button class="btn yes" data-act="extok" data-id="'+esc(x.id)+'">Approve</button></div>')+'</div>';});
+  if(alertInfo&&alertInfo.on&&alertInfo.here===true&&view==='times')h+='<div class="extok">🔔 Stay-later alerts are on for this phone · <a href="#" data-act="alerttest">send a test alert</a></div>';
+  return h;}
+function extDecide(id,ok){var x=EXT.filter(function(z){return z.id===id;})[0];
+  sb.rpc('rota_ext_decide',{p_id:id,p_approve:ok}).then(function(r){if(!r.data||!r.data.ok){toast('Couldn’t save that – try again');return;}
+    var p=x&&person(x.staff_id);toast((ok?'Approved':'Declined')+(p?' – '+p.name.split(' ')[0]+' will see it in their app':''));
+    if(x){x.status=ok?'approved':'declined';x.decided_name='you';}render();loadExt();},function(){toast('No connection – try again');});}
+function openExtFromLink(){var id=extOpenId;
+  try{history.replaceState(null,'',location.pathname);}catch(_){}
+  if(id==='test'){openModal('<h3>Test alert ✓</h3><p>This is how it works: when someone asks to stay later, their request appears at the top of this page with <b>Approve</b> and <b>Decline</b> buttons.</p><p>Nothing to do for this test.</p><div class="acts"><button class="btn primary" data-m="cancel">OK</button></div>',function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;});return;}
+  var x=EXT.filter(function(z){return z.id===id;})[0];
+  if(!x)return;
+  if(x.status!=='pending'){toast('Already '+x.status+(x.decided_name?' by '+x.decided_name:''));return;}
+  var el=document.getElementById('ext-'+id);if(el)el.scrollIntoView({block:'center'});}
+function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function standaloneApp(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function b64u(s){var p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+function swReg(){return navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(){return navigator.serviceWorker.ready;});}
+function checkAlerts(){sb.rpc('rota_alert_me').then(function(r){var d=r.data;if(!d||!d.on){alertInfo=null;return;}
+    alertInfo={on:true,key:d.key||VAPID_FALLBACK,here:false};
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)){render();return;}
+    swReg().then(function(reg){return reg.pushManager.getSubscription();}).then(function(sub){
+      alertInfo.here=!!(sub&&Notification.permission==='granted');
+      if(sub&&alertInfo.here)sb.rpc('rota_push_save_quiet',{p_sub:sub.toJSON()}).then(function(){},function(){});
+      render();}).catch(function(){render();});},function(){});}
+function alertsOn(){
+  if(isIOS()&&!standaloneApp()){openModal('<h3>Open from your home screen</h3><p>On iPhone, alerts only work in the Roots Manager app on your home screen. Open it from there and tap <b>Turn on alerts</b> again.</p><p>Not on your home screen yet? Tap <b>Share</b> ⬆︎ then <b>Add to Home Screen</b>.</p><div class="acts"><button class="btn primary" data-m="cancel">OK</button></div>',function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;});return;}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification){toast('This phone or browser can’t show alerts – update iOS, or use Chrome on Android');return;}
+  Notification.requestPermission().then(function(perm){
+    if(perm!=='granted'){openModal('<h3>Alerts are blocked</h3><p>'+(isIOS()?'Go to <b>Settings → Notifications → Roots Manager</b> and turn on <b>Allow Notifications</b>, then tap Turn on alerts again.':'Allow notifications for this site in your browser settings, then tap Turn on alerts again.')+'</p><div class="acts"><button class="btn primary" data-m="cancel">OK</button></div>',function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;});return;}
+    return swReg().then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(alertInfo.key)});});})
+      .then(function(sub){return sb.rpc('rota_push_save',{p_sub:sub.toJSON()});})
+      .then(function(r){if(!r.data||!r.data.ok)throw 0;alertInfo.here=true;render();toast('Alerts are on – a welcome alert is on its way');});
+  }).catch(function(){toast('Couldn’t turn alerts on – try again');});}
+function alertsTest(){sb.rpc('rota_push_test').then(function(r){toast(r.data&&r.data.ok?'Test alert sent – it should pop up in a few seconds':'Couldn’t send a test');},function(){toast('No connection');});}
+setInterval(function(){if(!document.hidden)loadExt();},30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)loadExt();});
 /* ---------- events ---------- */
 document.addEventListener('click',function(e){
   if(e.target.closest('a[data-stop]'))return;
@@ -865,6 +936,10 @@ document.addEventListener('click',function(e){
     case 'approveweek':if(!readOnly)approveWeek();break;
     case 'exportcsv':exportCsv();break;
     case 'exportxlsx':exportXlsx();break;
+    case 'extok':extDecide(t.dataset.id,true);break;
+    case 'extno':extDecide(t.dataset.id,false);break;
+    case 'alerton':alertsOn();break;
+    case 'alerttest':e.preventDefault();alertsTest();break;
     case 'clocksettings':clockSettingsModal();break;
     case 'ktile':kioskTap(t.dataset.id);break;
     case 'kmanager':kioskManager();break;
@@ -918,5 +993,6 @@ function kioskLocked(){var f=false;try{f=localStorage.getItem(KIOSK_KEY)==='1';}
 applyPin();db=makeDb(sb);dbState='wait';syncWatch();render();setStatus();
 // Owner-only link to the money page; the database decides who gets it.
 sb.rpc('money_allowed').then(function(r){if(r&&r.data===true){canMoney=true;render();setStatus();}},function(){});
+loadExt();checkAlerts();
 downloadsApi={save:function(o){try{var blob=new Blob([o.data],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);return Promise.resolve();}catch(e){return Promise.reject(e);}}};
 };

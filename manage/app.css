@@ -254,3 +254,18 @@ body.names-free .c.first{position:static}
   .c.first>div b{font-size:12px}
 }
 .used.warn{color:#b45309;font-weight:700}
+/* stay-later requests + alerts */
+.extalert,.extreq,.extok{margin:10px 20px 0;padding:10px 14px;border-radius:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+.extalert{background:#fff7e0;color:#5a4300}
+.extalert span{flex:1;min-width:200px}
+.extok{background:#eef7f0;color:#1f5a33;font-size:13px}
+.extok a{color:inherit}
+.extreq{background:#fff;border:2px solid #b9531a;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.extreq.hl{border-color:#1f7a3f;box-shadow:0 0 0 4px rgba(31,122,63,.15)}
+.extreq .et{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.extreq .et b{font-size:16px}
+.extreq .et span{color:#6b5d52;font-size:13px}
+.extreq .eb{display:flex;gap:8px}
+.extreq .btn.yes{background:#1f7a3f;border-color:#1f7a3f;color:#fff;font-weight:700;padding:10px 18px}
+.extreq .btn.no{background:#fff;border-color:#c0362c;color:#c0362c;font-weight:700;padding:10px 18px}
+@media (max-width:640px){.extreq .eb{width:100%}.extreq .eb .btn{flex:1;padding:12px}}

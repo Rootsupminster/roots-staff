@@ -179,6 +179,7 @@ function headerHtml0(){
   return '<header class="top"><div class="brand"><img src="'+LOGO+'" alt="'+esc(state.settings.venue||"Roots")+'"><span class="sub">Rota &amp; Labour</span></div>'+
     '<nav class="tabs"><button data-act="view-rota" class="'+(view==='rota'?'on':'')+'">Rota</button><button data-act="view-times" class="'+(view==='times'?'on':'')+'">Timesheets</button><button data-act="view-staff" class="'+(view==='staff'?'on':'')+'">Staff</button><button data-act="view-hol" class="'+(view==='hol'?'on':'')+'">Holiday'+(holPending()?' <span class="tabbadge">'+holPending()+'</span>':'')+'</button><button data-act="view-clock">Clock-in screen ↗</button><button data-act="view-checks">Checks ↗</button></nav>'+
     '<div class="spacer"></div><span id="status" class="status"></span>'+
+    '<a class="btn" href="../costing/" style="text-decoration:none;color:#1f2a37">Dish costing</a>'+
     (canMoney?'<a class="btn" href="../money/" style="text-decoration:none;color:#1f2a37">Money</a>':'')+
     '<button id="savebtn" class="btn primary" data-act="save">Save changes</button>'+
     '<details class="menu acct"><summary class="btn">'+esc(me.name||'Account')+' ▾</summary><div class="pop"><button data-act="signout">Sign out<span class="sub">'+esc(me.email||'')+'</span></button></div></details></header>';

@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roots Dish Costing</title>
+<meta name="theme-color" content="#b9531a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roots Costing">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Lato:wght@400;700;900&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]:not([hidden=until-found i]){display:none!important}
+img{max-width:100%}
+
+/* Layout: kitchen spec-sheet tool. Sticky header with tabs; list views stack on phones; the dish editor pairs weighed ingredient lines with a sticky costing docket. */
+:root{
+  --bg:#F4F6F9;
+  --surface:#FFFFFF;
+  --sunken:#E7EBF0;
+  --line:#D2D8E0;
+  --line-strong:#AEB8C4;
+  --fg:#131920;
+  --muted:#5A6572;
+  --accent:#B9531A;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#FBEEE4;
+  --good:#11784A; --good-soft:#DCF2E5;
+  --warn:#9A5900; --warn-soft:#FBEBCF;
+  --bad:#BC2A2A;  --bad-soft:#F8DFDD;
+  --shadow:0 1px 2px rgba(19,25,32,.06),0 8px 24px rgba(19,25,32,.08);
+  --overlay:rgba(14,20,28,.45);
+  --font-display:Montserrat,system-ui,sans-serif;
+  --font-body:Lato,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1318; --surface:#161D25; --sunken:#1E2731; --line:#2B3642; --line-strong:#41505F;
+    --fg:#E6EBF0; --muted:#94A1AE; --accent:#86A3FF; --accent-ink:#0A1124; --accent-soft:#1B2949;
+    --good:#4FC98B; --good-soft:#12301F; --warn:#F2AA45; --warn-soft:#382711; --bad:#F37777; --bad-soft:#3A1A1B;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); --overlay:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1318; --surface:#161D25; --sunken:#1E2731; --line:#2B3642; --line-strong:#41505F;
+  --fg:#E6EBF0; --muted:#94A1AE; --accent:#86A3FF; --accent-ink:#0A1124; --accent-soft:#1B2949;
+  --good:#4FC98B; --good-soft:#12301F; --warn:#F2AA45; --warn-soft:#382711; --bad:#F37777; --bad-soft:#3A1A1B;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); --overlay:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.1}
+h2{font-size:1.7rem}
+h3{font-size:1.25rem}
+p{margin:0}
+.muted{color:var(--muted)}
+.num{font-family:var(--font-data);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* Header */
+.app-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.header-inner{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding-block:12px 0}
+.brand{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;min-width:0}
+.brand-name{font-family:var(--font-display);font-weight:700;font-size:1.6rem;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.brand-name span{color:var(--accent)}
+.brand-sub{font-size:.78rem;color:var(--muted);letter-spacing:.04em}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.tabs::-webkit-scrollbar{display:none}
+.tab{appearance:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 9px;font-family:var(--font-display);font-size:1.12rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--fg)}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+@media (max-width:480px){.tab{padding:10px 8px 9px;font-size:1rem;letter-spacing:.03em}.tab .count{display:none}.brand-sub{display:none}}
+.tab .count{font-family:var(--font-data);font-size:.75rem;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+.notice{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:var(--r);font-size:.9rem;background:var(--warn-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.notice.info{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.notice b{font-weight:600}
+.banner-slot:empty{display:none}
+.banner-slot{padding-block:12px 0}
+
+main{padding-block:20px 120px}
+.view[hidden]{display:none}
+.view-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px;margin-bottom:14px}
+.view-head .lede{color:var(--muted);font-size:.92rem;max-width:62ch;margin-top:4px}
+
+/* Controls */
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 16px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);font-weight:600;font-size:.92rem;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--fg)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.07)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--accent);padding:0 10px}
+.btn-ghost:hover{border-color:transparent;background:var(--accent-soft)}
+.btn-danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:transparent}
+.btn-danger.solid{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn-sm{min-height:34px;padding:0 12px;font-size:.85rem}
+.icon-btn{appearance:none;width:38px;height:38px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:1.25rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.icon-btn:hover{color:var(--bad);background:var(--bad-soft)}
+.input,.select,textarea.input{width:100%;min-height:44px;padding:9px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font-size:16px;line-height:1.3}
+textarea.input{min-height:88px;resize:vertical}
+.input:focus,.select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+.select{appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>span,.label{font-size:.74rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.field .hint{font-size:.8rem;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.toolbar .search{flex:1 1 220px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.84rem;font-weight:500;cursor:pointer;color:var(--fg)}
+.chip[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.prefix-input{position:relative}
+.prefix-input .pre{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--font-data);pointer-events:none}
+.prefix-input .input{padding-left:26px}
+.suffix-input{position:relative}
+.suffix-input .suf{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--font-data);pointer-events:none}
+.suffix-input .input{padding-right:30px}
+
+/* Status pills */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-family:var(--font-data);font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.none{background:var(--sunken);color:var(--muted)}
+.pill.accent{background:var(--accent-soft);color:var(--accent)}
+.flag{font-size:.8rem;font-weight:500}
+.flag.warn{color:var(--warn)} .flag.bad{color:var(--bad)} .flag.good{color:var(--good)}
+
+/* Summary strip */
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:14px;font-size:.9rem}
+.stats .stat{display:flex;gap:6px;align-items:baseline}
+.stats .stat b{font-family:var(--font-data);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Lists */
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.list-head{display:grid;gap:12px;padding:8px 16px;background:var(--sunken);font-size:.72rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.row{appearance:none;display:grid;gap:6px 12px;align-items:center;width:100%;padding:12px 16px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;cursor:pointer;color:inherit}
+.list-head+.row,.list>.row:first-child{border-top:0}
+.row:hover{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.row-main{display:flex;flex-direction:column;min-width:0;gap:2px}
+.row-name{font-weight:600;font-size:1rem;overflow-wrap:anywhere}
+.row-meta{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.fig{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
+.fig .lbl{display:none;font-size:.68rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.fig .val{font-family:var(--font-data);font-variant-numeric:tabular-nums;font-size:.95rem;white-space:nowrap}
+.fig .sub{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.row-flags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px}
+.row-flags:empty{display:none}
+.dish-grid{grid-template-columns:minmax(0,1fr) 112px 100px 96px 108px}
+.list-head span{white-space:nowrap}
+.ing-grid{grid-template-columns:minmax(0,1fr) 130px 120px 120px}
+@media (max-width:700px){
+  .list-head{display:none}
+  .dish-grid,.ing-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ing-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .row-main{grid-column:1/-1}
+  .fig{align-items:flex-start}
+  .fig .lbl{display:block}
+}
+.section-label{font-family:var(--font-display);font-size:1rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:14px 16px 6px;border-top:1px solid var(--line);background:var(--surface)}
+.list>.section-label:first-child{border-top:0}
+
+/* Empty state */
+.empty{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start;padding:24px;border:1px dashed var(--line-strong);border-radius:var(--r);background:var(--surface)}
+.empty h2{font-size:2rem}
+.steps{list-style:none;margin:16px 0 20px;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-family:var(--font-data);font-weight:600;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+.steps b{display:block}
+.steps span{color:var(--muted);font-size:.9rem}
+.empty-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:820px){.empty{grid-template-columns:minmax(0,1fr);padding:18px}}
+.loading{padding:40px 16px;text-align:center;color:var(--muted)}
+
+/* Docket (costing ticket) */
+.docket{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:22px 18px 18px;box-shadow:var(--shadow)}
+.docket::before{content:"";position:absolute;left:10px;right:10px;top:0;height:6px;background:radial-gradient(circle at 5px 0,var(--bg) 3.5px,transparent 4px) 0 0/12px 6px repeat-x}
+.docket-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--font-display);font-weight:700;font-size:1.05rem;letter-spacing:.12em;text-transform:uppercase;padding-bottom:10px;border-bottom:2px solid var(--fg)}
+.docket-title small{font-family:var(--font-data);font-weight:400;font-size:.72rem;letter-spacing:0;color:var(--muted);text-transform:none}
+.dk-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;font-size:.9rem;border-bottom:1px dashed var(--line)}
+.dk-row .k{color:var(--muted);min-width:0}
+.dk-row .v{font-family:var(--font-data);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dk-row.inputrow{align-items:center}
+.dk-row.inputrow .input{width:96px;min-height:36px;padding:5px 10px;text-align:right;font-family:var(--font-data)}
+.dk-row.inputrow .prefix-input .input,.dk-row.inputrow .suffix-input .input{width:110px}
+.dk-row.inputrow .suffix-input .input{padding-right:28px}
+.dk-row.inputrow .prefix-input .input{padding-left:26px}
+.dk-big{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0 10px}
+.dk-big .k{font-family:var(--font-display);font-weight:600;font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase}
+.dk-big .v{font-family:var(--font-data);font-weight:600;font-size:1.7rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.dk-big.accent .v{color:var(--accent)}
+.dk-note{font-size:.78rem;color:var(--muted);padding-top:2px}
+.dk-sep{height:0;border-top:2px solid var(--fg);margin:8px 0 2px}
+.dk-alert{margin-top:10px;padding:9px 11px;border-radius:6px;font-size:.84rem;background:var(--warn-soft);color:var(--fg)}
+.dk-alert .btn-ghost{min-height:30px;padding:0 6px;margin-left:-6px}
+.example-tag{display:inline-block;font-family:var(--font-data);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:var(--sunken);color:var(--muted);margin-bottom:8px}
+
+/* Editor */
+.editor-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.back{appearance:none;background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:6px 0;font-size:.92rem}
+.editor-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.editor-side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 110px);display:flex;flex-direction:column;gap:12px}
+@media (max-width:920px){.editor-grid{grid-template-columns:minmax(0,1fr)}.editor-side{position:static}}
+.name-input{width:100%;font-family:var(--font-display);font-size:2.1rem;font-weight:600;letter-spacing:.01em;border:0;border-bottom:2px solid var(--line-strong);background:transparent;padding:4px 0 6px;border-radius:0;line-height:1.1}
+.name-input:focus{outline:none;border-bottom-color:var(--accent)}
+.title-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 18px}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;border:0;background:var(--surface);padding:0 14px;min-height:40px;font-weight:600;font-size:.88rem;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line-strong)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.title-meta .select{width:auto;min-width:160px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.lines-head,.line{display:grid;grid-template-columns:minmax(0,1fr) 108px 86px 82px 38px;gap:8px;align-items:start}
+.lines-head{padding:9px 14px;background:var(--sunken);border-radius:var(--r) var(--r) 0 0;font-size:.7rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.lines-head .r{text-align:right}
+.line{padding:10px 14px;border-top:1px solid var(--line)}
+.lines-head+.lines .line:first-child{border-top:0}
+.line .qty{text-align:right;font-family:var(--font-data);font-size:1.15rem;font-weight:500;font-variant-numeric:tabular-nums;padding:8px 10px;background:var(--sunken);border-color:var(--line)}
+.line .qty:focus{background:var(--surface)}
+.line .select{padding-left:10px;padding-right:24px;background-position:calc(100% - 13px) 52%,calc(100% - 8px) 52%}
+.line-cost{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-family:var(--font-data);font-variant-numeric:tabular-nums;font-size:.95rem;white-space:nowrap}
+.line-cost.err{color:var(--muted)}
+.line-sub{font-size:.78rem;color:var(--muted);padding:4px 2px 0;overflow-wrap:anywhere}
+.line-sub.err{color:var(--bad)}
+.line-sub .btn-ghost{min-height:24px;padding:0 4px;font-size:.78rem}
+.lines-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.lines-empty{padding:18px 14px;color:var(--muted);font-size:.9rem}
+@media (max-width:560px){
+  .lines-head{display:none}
+  .line{grid-template-columns:minmax(0,1fr) 72px 70px 38px;grid-template-areas:"ing ing ing del" "qty unit cost cost"}
+  .line>.combo{grid-area:ing}.line>.qty-wrap{grid-area:qty}.line>.unit{grid-area:unit}.line>.line-cost{grid-area:cost}.line>.icon-btn{grid-area:del}
+  .line{grid-template-columns:96px 84px minmax(0,1fr) 38px;grid-template-areas:"ing ing ing del" "qty unit cost cost"}
+}
+.combo{position:relative;min-width:0}
+.combo-list{position:absolute;z-index:30;left:0;right:0;top:46px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:var(--shadow);max-height:320px;overflow-y:auto;padding:4px}
+.combo-opt{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:6px;cursor:pointer;align-items:baseline}
+.combo-opt .on{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.combo-opt .os{font-size:.78rem;color:var(--muted);white-space:nowrap;font-family:var(--font-data)}
+.combo-opt[aria-selected="true"],.combo-opt:hover{background:var(--accent-soft)}
+.combo-opt.add{color:var(--accent);font-weight:600;border-top:1px solid var(--line);border-radius:0 0 6px 6px;margin-top:2px}
+.combo-none{padding:9px 10px;font-size:.85rem;color:var(--muted)}
+.yield-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--sunken) 55%,transparent);border-radius:0 0 var(--r) var(--r)}
+.yield-row .input{width:96px;text-align:right;font-family:var(--font-data)}
+.yield-row .select{width:auto}
+.notes-field{margin-top:16px}
+.save-bar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.save-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-block:10px}
+.save-status{font-size:.86rem;color:var(--muted);min-width:0}
+.save-status.dirty{color:var(--warn);font-weight:600}
+.save-actions{display:flex;gap:8px;flex-wrap:wrap}
+.remote{margin-bottom:12px}
+
+/* Sheet (modal) */
+.sheet-wrap{position:fixed;inset:0;z-index:50;background:var(--overlay);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{width:100%;max-width:620px;max-height:100%;overflow-y:auto;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.sheet-head h2{font-size:1.6rem}
+.sheet-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.sheet-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:12px 18px 16px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);gap:12px}
+@media (max-width:520px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.sheet-wrap{align-items:flex-end;padding-bottom:0}.sheet{border-radius:14px 14px 0 0}}
+.preview{padding:12px 14px;border-radius:8px;background:var(--sunken);font-size:.9rem}
+.preview .num{font-weight:600}
+.hist{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.hist-row{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:.85rem;align-items:baseline}
+.hist-row:first-child{border-top:0}
+.hist-row .num{text-align:right}
+.used-in{font-size:.86rem;color:var(--muted)}
+.confirm-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.88rem}
+
+/* Invoices */
+.scan{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:18px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:28px 16px;border:2px dashed var(--line-strong);border-radius:var(--r);background:var(--sunken);cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop strong{font-family:var(--font-display);font-size:1.4rem;font-weight:600;letter-spacing:.02em}
+.drop span{color:var(--muted);font-size:.88rem;max-width:52ch}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.thumb{position:relative;width:96px;height:120px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sunken);display:flex;align-items:center;justify-content:center;text-align:center;font-size:.75rem;color:var(--muted);padding:6px}
+.thumb img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.thumb .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:var(--fg);color:var(--bg);cursor:pointer;font-size:.9rem;line-height:1}
+.thumb .pdf{font-family:var(--font-data);font-weight:600;font-size:.9rem;color:var(--fg)}
+.scan-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.reading{display:flex;flex-direction:column;gap:12px;align-items:flex-start;padding:10px 0}
+.bar{width:100%;max-width:420px;height:6px;border-radius:3px;background:var(--sunken);overflow:hidden}
+.bar i{display:block;height:100%;width:30%;background:var(--accent);border-radius:3px;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.review-head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin:14px 0}
+@media (max-width:640px){.review-head{grid-template-columns:minmax(0,1fr)}}
+.check-total{font-size:.86rem;color:var(--muted);margin-bottom:12px}
+.rlines{display:flex;flex-direction:column;gap:10px}
+.rline{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;background:var(--surface)}
+.rline.off{opacity:.55}
+.rline.low{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.rline input[type=checkbox]{width:20px;height:20px;margin-top:3px;accent-color:var(--accent)}
+.rl-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.rl-desc{font-weight:600;overflow-wrap:anywhere}
+.rl-code{font-family:var(--font-data);font-size:.75rem;color:var(--muted);margin-left:6px}
+.rl-total{font-family:var(--font-data);font-size:.85rem;color:var(--muted);white-space:nowrap}
+.rl-fields{display:grid;grid-template-columns:minmax(0,1.6fr) 90px 82px 112px;gap:8px;margin-top:8px;align-items:end}
+.rl-fields .field>span{font-size:.66rem}
+.rl-fields .input,.rl-fields .select{min-height:40px;padding-top:6px;padding-bottom:6px}
+.rl-new{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-top:8px}
+@media (max-width:640px){.rl-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.rl-fields .match{grid-column:1/-1}.rl-new{grid-template-columns:minmax(0,1fr)}}
+.rl-change{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.85rem}
+.rl-change .num{white-space:nowrap}
+.rl-warn{font-size:.8rem;color:var(--warn);margin-top:4px}
+.apply-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:16px}
+.inv-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.inv{border-top:1px solid var(--line)}
+.inv:first-child{border-top:0}
+.inv summary{list-style:none;display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:4px 14px;padding:12px 16px;cursor:pointer;align-items:baseline}
+.inv summary::-webkit-details-marker{display:none}
+.inv summary:hover{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.inv .d{font-family:var(--font-data);font-size:.85rem;color:var(--muted)}
+.inv .s{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.inv .s small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+.inv .t{font-family:var(--font-data);text-align:right;white-space:nowrap}
+.inv-lines{padding:0 16px 14px;overflow-x:auto}
+.inv-lines table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:520px}
+.inv-lines th{text-align:left;font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.inv-lines td{padding:6px 8px;border-bottom:1px dashed var(--line);vertical-align:top}
+.inv-lines td.n,.inv-lines th.n{text-align:right;font-family:var(--font-data);font-variant-numeric:tabular-nums;white-space:nowrap}
+.section-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:28px 0 10px}
+
+/* Settings */
+.settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.settings{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px}
+.card h3{margin-bottom:-4px}
+.card p{font-size:.9rem;color:var(--muted);max-width:62ch}
+.card ul{margin:0;padding-left:18px;font-size:.9rem;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+
+/* Toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.9rem;font-weight:500;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+.toast.bad{background:var(--bad);color:#fff}
+
+/* ---- Roots manager-app look ---- */
+h1,h2,h3{letter-spacing:0;font-weight:700}
+h2{font-size:1.45rem} h3{font-size:1.08rem}
+.app-header{background:#B9531A;color:#fff;border-bottom:0}
+body::before{background:#B9531A}
+.header-inner{align-items:center;padding-block:10px 0;gap:6px 18px}
+.brand{flex-direction:row;align-items:center;gap:14px;padding-bottom:10px}
+.brand img{height:42px;width:auto;display:block}
+.brand .sub{font:600 12px Montserrat,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#fff;border-bottom:1px solid rgba(255,255,255,.7);padding-bottom:4px;white-space:nowrap}
+.tab{font-family:Lato,sans-serif;font-size:.95rem;font-weight:700;letter-spacing:0;text-transform:none;color:#FBEEE4;border-bottom-width:3px;padding:10px 12px 9px}
+.tab:hover{color:#fff}
+.tab[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
+.tab .count{color:#FBEEE4;font-family:var(--font-data)}
+@media (max-width:480px){.tab{font-size:.9rem;padding:10px 7px 9px}}
+.hdr-right{display:flex;align-items:center;gap:8px;margin-left:auto;padding-bottom:10px}
+.hdr-right a,.hdr-right button{font:inherit;font-size:.86rem;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.hdr-right a:hover,.hdr-right button:hover{background:rgba(255,255,255,.14)}
+.hdr-right .who{font-size:.82rem;color:#FBEEE4;white-space:nowrap}
+@media (max-width:760px){.hdr-right .who{display:none}}
+.brand-name,.docket-title,.dk-big .k,.section-label,.empty h2,.name-input{letter-spacing:.02em}
+.brand-name{font-size:1.2rem}
+.docket-title{font-size:.9rem;letter-spacing:.08em}
+.dk-big .k{font-size:.9rem}
+.section-label{font-size:.82rem;letter-spacing:.08em}
+.name-input{font-size:1.6rem}
+.btn{border-radius:8px}
+.moves{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:14px;overflow:hidden}
+.moves summary{list-style:none;cursor:pointer;padding:11px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:.92rem}
+.moves summary::-webkit-details-marker{display:none}
+.moves summary b{font-weight:700}
+.moves summary .more{margin-left:auto;color:var(--accent);font-weight:700;font-size:.85rem}
+.moves table{width:100%;border-collapse:collapse;font-size:.88rem}
+.moves th{text-align:left;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 16px;background:var(--sunken);font-weight:700}
+.moves td{padding:8px 16px;border-top:1px solid var(--line);vertical-align:top}
+.moves td.n,.moves th.n{text-align:right;white-space:nowrap;font-family:var(--font-data);font-variant-numeric:tabular-nums}
+.moves .up{color:var(--bad);font-weight:600} .moves .down{color:var(--good);font-weight:600}
+.moves .used{color:var(--muted);font-size:.82rem}
+@media (max-width:640px){.moves th:nth-child(4),.moves td:nth-child(4){display:none}.moves td,.moves th{padding-inline:10px}}
+/* sign-in */
+#gate{position:fixed;inset:0;z-index:100;background:#F4F6F9;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#gate[hidden]{display:none}
+.gbox{width:100%;max-width:380px;background:#fff;border:1px solid #E3E7EE;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.08);text-align:center}
+.gbox>img{display:block;width:100%;background:#B9531A;padding:26px 70px 8px;box-sizing:border-box}
+.gbox .gsub{background:#B9531A;color:#fff;font:600 12px Montserrat,sans-serif;letter-spacing:3px;text-transform:uppercase;padding:0 0 22px}
+.gbox form{padding:20px 24px 22px;text-align:left}
+.gbox h1{font:700 1.25rem Montserrat,sans-serif;margin:0 0 4px}
+.gbox p{color:#6B7785;margin:0 0 12px;font-size:.92rem}
+.gbox .gmsg{padding:26px 24px;margin:0;color:#4B5866}
+.gbox label{display:block;font-size:.78rem;font-weight:700;color:#4B5866;margin:12px 0 4px}
+.gbox input{width:100%;min-height:44px;padding:9px 12px;border-radius:8px;border:1px solid #AEB8C4;font-size:16px;background:#fff;color:#1F2A37}
+.gbox .ggo{width:100%;margin-top:16px;min-height:46px;border:0;border-radius:8px;background:#B9531A;color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+.gbox .ggo[disabled]{opacity:.6}
+.gbox .gerr{min-height:20px;margin-top:10px;color:#B42318;font-size:.88rem}
+.gbox .gerr.ok{color:#11784A}
+.gbox .glnk{background:none;border:0;color:#B9531A;font-weight:700;cursor:pointer;padding:6px 0;font-size:.9rem}
+</style>
+</head>
+<body>
+<div id="gate"><div class="gbox"><img src="../logo.png" alt="Roots"><div class="gsub">Dish Costing</div><p class="gmsg">Loading…</p></div></div>
+<header class="app-header">
+  <div class="gutter">
+    <div class="wrap header-inner">
+      <div class="brand"><img src="../logo.png" alt="Roots"><span class="sub">Dish Costing</span><span id="brandName" hidden></span></div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button class="tab" role="tab" id="tab-dishes" data-act="tab" data-tab="dishes" aria-selected="true">Dishes<span class="count" id="cnt-dishes"></span></button>
+        <button class="tab" role="tab" id="tab-ingredients" data-act="tab" data-tab="ingredients" aria-selected="false">Ingredients<span class="count" id="cnt-ingredients"></span></button>
+        <button class="tab" role="tab" id="tab-invoices" data-act="tab" data-tab="invoices" aria-selected="false">Invoices<span class="count" id="cnt-invoices"></span></button>
+        <button class="tab" role="tab" id="tab-targets" data-act="tab" data-tab="targets" aria-selected="false">Settings</button>
+      </nav>
+      <div class="hdr-right"><span class="who" id="acctName"></span><a href="../manage/">← Rota</a><button type="button" data-gate="signout">Sign out</button></div>
+    </div>
+  </div>
+</header>
+
+<div class="gutter"><div class="wrap banner-slot" id="bannerSlot"></div></div>
+
+<main class="gutter">
+  <div class="wrap">
+
+    <section class="view" id="view-dishes" aria-labelledby="tab-dishes">
+      <div id="dishListView">
+        <div class="view-head">
+          <div>
+            <h2>Dishes &amp; prep recipes</h2>
+            <p class="lede">Weigh each ingredient as it goes on the plate. Costs and profit update whenever a new invoice price comes in.</p>
+          </div>
+          <div class="empty-actions">
+            <button class="btn" data-act="new-prep">New prep recipe</button>
+            <button class="btn btn-primary" data-act="new-dish">New dish</button>
+          </div>
+        </div>
+        <div id="dishStats"></div>
+        <div id="priceMoves"></div>
+        <div id="dishToolbar"></div>
+        <div id="dishList"><div class="loading">Loading your kitchen…</div></div>
+      </div>
+      <div id="dishEditor" hidden></div>
+    </section>
+
+    <section class="view" id="view-ingredients" aria-labelledby="tab-ingredients" hidden>
+      <div class="view-head">
+        <div>
+          <h2>Ingredient prices</h2>
+          <p class="lede">What you pay per pack, ex VAT. Yield is the usable share after peeling, trimming or boning, so a weighed portion is costed at its true price.</p>
+        </div>
+        <div class="empty-actions">
+          <button class="btn" data-act="tab" data-tab="invoices">See invoices</button>
+          <button class="btn btn-primary" data-act="add-ingredient">Add ingredient</button>
+        </div>
+      </div>
+      <div id="ingToolbar"></div>
+      <div id="ingList"><div class="loading">Loading ingredients…</div></div>
+    </section>
+
+    <section class="view" id="view-invoices" aria-labelledby="tab-invoices" hidden>
+      <div class="view-head">
+        <div>
+          <h2>Supplier invoices</h2>
+          <p class="lede">Invoices that suppliers email to Roots are read automatically every hour. Prices update across every dish that uses them.</p>
+        </div>
+      </div>
+      <div id="scanArea"></div>
+      <div class="section-title"><h3>Imported invoices</h3><span class="muted" id="invCount"></span></div>
+      <div id="invoiceList"><div class="loading">Loading invoices…</div></div>
+    </section>
+
+    <section class="view" id="view-targets" aria-labelledby="tab-targets" hidden>
+      <div class="view-head">
+        <div>
+          <h2>Settings</h2>
+          <p class="lede">These apply to every dish unless a dish sets its own target.</p>
+        </div>
+      </div>
+      <div id="settingsArea"></div>
+    </section>
+
+  </div>
+</main>
+
+<div class="save-bar" id="saveBar" hidden>
+  <div class="gutter"><div class="wrap save-inner">
+    <div class="save-status" id="saveStatus"></div>
+    <div class="save-actions" id="saveActions"></div>
+  </div></div>
+</div>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheetPanel"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../manage/supabase.js?v=2.119.0"></script>
+<script src="data.js?v=1"></script>
+<script>
+(function(){
+'use strict';
+
+/*CORE-START*/
+const UNITS = {
+  g:{dim:'mass',f:1}, kg:{dim:'mass',f:1000},
+  ml:{dim:'vol',f:1}, l:{dim:'vol',f:1000},
+  each:{dim:'count',f:1}
+};
+const DEFAULTS = {targetGP:70, vatRate:20, roundStep:0.5, extrasPct:3, kitchenName:'Roots'};
+
+function num(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(typeof v==='number') return isFinite(v)?v:null;
+  const s=String(v).trim().replace(/[£,\s]/g,'');
+  if(s==='') return null;
+  const n=parseFloat(s);
+  return isFinite(n)?n:null;
+}
+function ingRawPerBase(ing){
+  const u=UNITS[ing&&ing.packUnit]; const q=num(ing&&ing.packQty), p=num(ing&&ing.packPrice);
+  if(!u||q===null||q<=0||p===null||p<0) return null;
+  return p/(q*u.f);
+}
+function yieldFactor(ing){
+  const y=num(ing&&ing.yieldPct);
+  return (y!==null&&y>0&&y<=100)?y/100:1;
+}
+function ingPerBase(ing){
+  const raw=ingRawPerBase(ing);
+  return raw===null?null:raw/yieldFactor(ing);
+}
+function resolveRef(ref, ctx){
+  if(!ref) return null;
+  if(ref.indexOf('prep:')===0){
+    const id=ref.slice(5); const d=ctx.dishes.get(id);
+    if(!d) return null;
+    return {kind:'prep', id, item:d, name:d.name||'Untitled prep', dim:(UNITS[d.yieldUnit]||{}).dim||null, eachWeightG:null};
+  }
+  const i=ctx.ingredients.get(ref);
+  if(!i) return null;
+  return {kind:'ing', id:ref, item:i, name:i.name||'Unnamed', dim:(UNITS[i.packUnit]||{}).dim||null, eachWeightG:num(i.eachWeightG)};
+}
+function prepPerBase(dish, ctx, stack){
+  const u=UNITS[dish.yieldUnit]; const q=num(dish.yieldQty);
+  if(!u||q===null||q<=0) return null;
+  const rc=recipeCost(dish, ctx, stack);
+  if(rc.priced===0) return null;
+  return rc.total/(q*u.f);
+}
+function lineCost(line, ctx, stack){
+  stack=stack||[];
+  const r=resolveRef(line.ref, ctx);
+  if(!r) return {cost:null, err: line.ref?'missing':'unlinked', r:null};
+  const qty=num(line.qty); const lu=UNITS[line.unit];
+  if(qty===null||qty<0) return {cost:null, err:'qty', r};
+  if(!lu) return {cost:null, err:'unit', r};
+  let per;
+  if(r.kind==='prep'){
+    if(stack.indexOf(r.id)!==-1) return {cost:null, err:'loop', r};
+    per=prepPerBase(r.item, ctx, stack.concat([r.id]));
+  } else per=ingPerBase(r.item);
+  if(per===null) return {cost:null, err: r.kind==='prep'?((num(r.item.yieldQty)>0)?'prepcost':'prepyield'):'price', r};
+  let base;
+  if(lu.dim===r.dim) base=qty*lu.f;
+  else if(r.dim==='count' && lu.dim==='mass' && r.eachWeightG>0) base=qty*lu.f/r.eachWeightG;
+  else if(r.dim==='mass' && lu.dim==='count' && r.eachWeightG>0) base=qty*r.eachWeightG;
+  else return {cost:null, err:'dim', r};
+  return {cost: base*per, err:null, r};
+}
+function recipeCost(dish, ctx, stack){
+  stack=(stack||[]).slice();
+  if(dish._id && stack.indexOf(dish._id)===-1) stack.push(dish._id);
+  let total=0, priced=0, problems=0; const lines=[];
+  for(const ln of (dish.lines||[])){
+    const c=lineCost(ln, ctx, stack);
+    lines.push(c);
+    if(c.cost!==null){ total+=c.cost; priced++; } else problems++;
+  }
+  return {total, priced, problems, lines};
+}
+function dishCost(dish, ctx){
+  const rc=recipeCost(dish, ctx, []);
+  const ownExtras=num(dish.extrasPct);
+  const extrasPct = dish.kind==='prep' ? 0 : (ownExtras!==null ? ownExtras : (num(ctx.settings.extrasPct)||0));
+  const extras = rc.total*extrasPct/100;
+  const withExtras = rc.total+extras;
+  const p=num(dish.portions);
+  const portions = (p!==null&&p>0)?p:1;
+  return Object.assign({}, rc, {extrasPct, extras, withExtras, portions, perPortion: withExtras/portions});
+}
+function roundUp(v, step){
+  if(!(step>0)) return v;
+  return Math.ceil(v/step - 1e-9)*step;
+}
+function priceFor(perPortion, targetGP, vatRate, step){
+  const t=Math.min(Math.max(targetGP,0),95)/100;
+  const net=perPortion/(1-t);
+  const gross=net*(1+vatRate/100);
+  return {net, gross, rounded: roundUp(gross, step)};
+}
+function gpAt(menuGross, perPortion, vatRate){
+  const net=menuGross/(1+vatRate/100);
+  if(!(net>0)) return null;
+  return {net, gp:(net-perPortion)/net*100, costPct: perPortion/net*100, profit: net-perPortion};
+}
+function gpStatus(gp, target){
+  if(gp===null||gp===undefined||!isFinite(gp)) return 'none';
+  if(gp>=target-0.05) return 'good';
+  if(gp>=target-5) return 'warn';
+  return 'bad';
+}
+function targetFor(dish, settings){
+  const t=num(dish.targetGP);
+  return t!==null ? t : (num(settings.targetGP)!==null?num(settings.targetGP):DEFAULTS.targetGP);
+}
+/*CORE-END*/
+
+/* ---------- constants & state ---------- */
+const CATEGORIES=['Meat & poultry','Fish & seafood','Dairy & eggs','Veg & fruit','Dry goods','Bakery','Oils, sauces & condiments','Herbs & spices','Frozen','Drinks','Packaging','Other'];
+const SECTIONS=['Starter','Main','Side','Dessert','Brunch','Bar & snacks','Special','Kids'];
+const PREP_TYPES=['Sauce','Stock','Dressing','Dough & pastry','Garnish','Marinade','Other prep'];
+const UNIT_KEYS=['g','kg','ml','l','each'];
+const TABS=['dishes','ingredients','invoices','targets'];
+const STEPS=[0.05,0.1,0.25,0.5,1];
+
+const S={
+  db:null, user:null, sample:null, downloads:null,
+  me:null, canWrite:null, dbState:'connecting',
+  ingredients:new Map(), dishes:new Map(), invoices:[], settings:Object.assign({},DEFAULTS), settingsExists:false,
+  ready:{ing:false,dish:false,inv:false,set:false},
+  names:new Map(),
+  tab:'dishes',
+  editor:null,
+  combo:null,
+  sheet:null,
+  filters:{dishQ:'',dishSec:'all',ingQ:'',ingCat:'all',ingSort:'name'},
+  scan:{files:[],status:'idle',result:null,ctl:null,error:null,startedAt:0,summary:null},
+  wake:null
+};
+const ctx=()=>({ingredients:S.ingredients, dishes:S.dishes, settings:S.settings});
+
+/* ---------- helpers ---------- */
+const $=(s,r)=> (r||document).querySelector(s);
+const $$=(s,r)=> Array.from((r||document).querySelectorAll(s));
+const esc=s=> String(s===null||s===undefined?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GBP=new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'});
+function money(v){ return (v===null||v===undefined||!isFinite(v))?'—':GBP.format(v); }
+function pct(v,d){ return (v===null||v===undefined||!isFinite(v))?'—':v.toFixed(d===undefined?1:d)+'%'; }
+function fmtQty(v){ const n=num(v); if(n===null) return ''; return String(Math.round(n*1000)/1000); }
+function unitWord(u){ return u==='l'?'l':u; }
+function packLabel(ing){ const q=fmtQty(ing.packQty); return q?(q+' '+unitWord(ing.packUnit||'')).trim():'—'; }
+function perLabel(perBase, dim){
+  if(perBase===null||perBase===undefined) return '—';
+  if(dim==='mass') return money(perBase*1000)+'/kg';
+  if(dim==='vol') return money(perBase*1000)+'/l';
+  return money(perBase)+' each';
+}
+function dimOf(unit){ return (UNITS[unit]||{}).dim||null; }
+function todayISO(){ const d=new Date(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return d.getFullYear()+'-'+m+'-'+day; }
+function nowISO(){ return new Date().toISOString(); }
+function parseDate(s){ if(!s) return null; const d=/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T12:00:00'):new Date(s); return isNaN(d)?null:d; }
+function fmtDate(s){ const d=parseDate(s); if(!d) return ''; const sameYear=d.getFullYear()===new Date().getFullYear(); return d.toLocaleDateString('en-GB',sameYear?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'}); }
+function daysSince(s){ const d=parseDate(s); if(!d) return null; return Math.floor((Date.now()-d.getTime())/86400000); }
+function newId(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function strip(o){ const c=Object.assign({},o); delete c._id; return c; }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function who(id){ if(!id) return ''; if(id===S.me) return 'you'; return S.names.get(id)||'a chef'; }
+function ensureNames(ids){
+  if(!S.user||!S.user.profiles) return;
+  const missing=[...new Set(ids.filter(id=>id&&id!==S.me&&!S.names.has(id)))];
+  if(!missing.length) return;
+  missing.forEach(id=>S.names.set(id,''));
+  S.user.profiles(missing).then(ps=>{
+    let changed=false;
+    for(const id of missing){ const n=(ps&&ps[id]&&ps[id].name)||''; if(n){ S.names.set(id,n); changed=true; } }
+    if(changed) renderVisible();
+  }).catch(()=>{});
+}
+let toastTimer=null;
+function toast(msg,kind){
+  const t=$('#toast'); t.textContent=msg; t.className='toast'+(kind==='bad'?' bad':''); t.hidden=false;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.hidden=true;},kind==='bad'?6000:3200);
+}
+function writable(){ return !!S.db && S.canWrite!==false; }
+function writeError(e){
+  const code=e&&e.code;
+  if(code==='invalid_argument' && S.canWrite!==true){ S.canWrite=false; renderBanner(); renderVisible(); toast('You can view this kitchen but not change it. Ask the owner for manager access.','bad'); return; }
+  if(code==='quota_exceeded'){ toast('The kitchen database is full. Delete old invoices or unused ingredients to make room.','bad'); return; }
+  if(code==='resource_exhausted'){ toast('Saving too fast. Wait a moment and try again.','bad'); return; }
+  toast('Couldn’t save. Check your connection and try again.','bad');
+}
+function sortedIngredients(){ return [...S.ingredients.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')); }
+
+/* ---------- derived ---------- */
+function dishSummary(d){
+  const c=dishCost(d, ctx());
+  const target=targetFor(d, S.settings);
+  const vat=num(S.settings.vatRate)||0;
+  const step=num(S.settings.roundStep)||0;
+  const sug=priceFor(c.perPortion, target, vat, step);
+  const menu=num(d.menuPrice);
+  const at=(menu!==null&&menu>0)?gpAt(menu, c.perPortion, vat):null;
+  let drift=null;
+  const pc=num(d.pricedCost);
+  if(pc!==null&&pc>0&&c.perPortion>0&&menu!==null){ drift=(c.perPortion-pc)/pc*100; }
+  return {c,target,sug,menu,at,drift,status: at?gpStatus(at.gp,target):'none'};
+}
+function prepSummary(d){
+  const rc=recipeCost(d, ctx(), []);
+  const per=prepPerBase(d, ctx(), []);
+  const dim=dimOf(d.yieldUnit);
+  return {rc, per, dim};
+}
+function usedIn(ref){
+  const out=[];
+  for(const d of S.dishes.values()) if((d.lines||[]).some(l=>l.ref===ref)) out.push(d);
+  return out;
+}
+function ingChange(ing){
+  const h=ing.history||[];
+  if(h.length<2) return null;
+  const a=ingRawPerBase(h[0]), b=ingRawPerBase(h[1]);
+  if(a===null||b===null||b===0) return null;
+  if(dimOf(h[0].packUnit)!==dimOf(h[1].packUnit)) return null;
+  return {pct:(a-b)/b*100, at:h[0].at};
+}
+
+/* ---------- rendering: shell ---------- */
+function renderBanner(){
+  const slot=$('#bannerSlot');
+  let html='';
+  if(S.dbState==='absent') html='<div class="notice"><div><b>Not connected to the kitchen database.</b> Reload the page and sign in again.</div></div>';
+  else if(S.dbState==='error') html='<div class="notice"><div><b>Lost the connection to the kitchen database.</b> Reload the page to reconnect. Unsaved changes on screen are kept until you leave.</div></div>';
+  else if(S.canWrite===false) html='<div class="notice info"><div><b>View only.</b> You can look up costings but not change them. Ask the owner for manager access.</div></div>';
+  slot.innerHTML=html;
+}
+function renderCounts(){
+  const dishes=[...S.dishes.values()];
+  $('#cnt-dishes').textContent=S.ready.dish?String(dishes.length):'';
+  $('#cnt-ingredients').textContent=S.ready.ing?String(S.ingredients.size):'';
+  $('#cnt-invoices').textContent=S.ready.inv?String(S.invoices.length):'';
+  const k=(S.settings.kitchenName||'').trim();
+  
+}
+function initials(k){ const w=k.split(/\s+/)[0]; return w.length<=5?w:w.slice(0,5); }
+function setTab(t, fromHash){
+  if(TABS.indexOf(t)===-1) t='dishes';
+  S.tab=t; lsSet('roots.costing.tab',t);
+  TABS.forEach(n=>{ $('#tab-'+n).setAttribute('aria-selected',String(n===t)); $('#view-'+n).hidden=(n!==t); });
+  if(!fromHash){ try{ history.replaceState(null,'','#'+t); }catch(e){} }
+  updateSaveBar();
+  renderVisible();
+  window.scrollTo(0,0);
+}
+function renderVisible(){
+  renderCounts();
+  if(S.tab==='dishes'){ if(S.editor) recalcEditor(); else renderDishList(); }
+  else if(S.tab==='ingredients') renderIngList();
+  else if(S.tab==='invoices'){ renderInvoiceList(); if(S.scan.status==='idle'||S.scan.status==='unavailable') renderScan(); }
+  else if(S.tab==='targets') renderSettings();
+}
+
+/* ---------- Dishes list ---------- */
+function exampleTicket(){
+  const ings=new Map([
+    ['a',{_id:'a',name:'Cod loin',packQty:1,packUnit:'kg',packPrice:14.5}],
+    ['b',{_id:'b',name:'Maris Piper potatoes',packQty:25,packUnit:'kg',packPrice:16.25,yieldPct:82}],
+    ['c',{_id:'c',name:'Batter mix',packQty:3.5,packUnit:'kg',packPrice:7.2}],
+    ['d',{_id:'d',name:'Rapeseed oil (fryer pick-up)',packQty:20,packUnit:'l',packPrice:31.8}],
+    ['e',{_id:'e',name:'Mushy peas',packQty:2.62,packUnit:'kg',packPrice:4.95}],
+    ['f',{_id:'f',name:'Lemon',packQty:80,packUnit:'each',packPrice:14.4}]
+  ]);
+  const dish={name:'Beer-battered cod & chips',portions:1,lines:[
+    {ref:'a',qty:180,unit:'g'},{ref:'b',qty:300,unit:'g'},{ref:'c',qty:60,unit:'g'},
+    {ref:'d',qty:40,unit:'ml'},{ref:'e',qty:90,unit:'g'},{ref:'f',qty:0.25,unit:'each'}]};
+  const cx={ingredients:ings,dishes:new Map(),settings:DEFAULTS};
+  const c=dishCost(dish,cx);
+  const sug=priceFor(c.perPortion,70,20,0.5);
+  const at=gpAt(14.5,c.perPortion,20);
+  let rows='';
+  dish.lines.forEach((l,i)=>{ const ing=ings.get(l.ref); rows+='<div class="dk-row"><span class="k">'+esc(ing.name)+' <span class="num">'+fmtQty(l.qty)+(l.unit==='each'?'':l.unit)+'</span></span><span class="v">'+money(c.lines[i].cost)+'</span></div>'; });
+  return '<div><span class="example-tag">Example, not your data</span><div class="docket" aria-label="Example costing">'
+    +'<div class="docket-title">'+esc(dish.name)+'<small>1 portion</small></div>'+rows
+    +'<div class="dk-row"><span class="k">Extras 3% (seasoning, garnish)</span><span class="v">'+money(c.extras)+'</span></div>'
+    +'<div class="dk-big"><span class="k">Cost per portion</span><span class="v">'+money(c.perPortion)+'</span></div>'
+    +'<div class="dk-sep"></div>'
+    +'<div class="dk-big accent"><span class="k">At 70% GP, charge</span><span class="v">'+money(sug.rounded)+'</span></div>'
+    +'<div class="dk-note">inc 20% VAT, rounded up from '+money(sug.gross)+'. At a £14.50 menu price the GP is '+pct(at.gp)+'.</div>'
+    +'</div></div>';
+}
+function emptyDishesHTML(){
+  return '<div class="empty"><div>'
+    +'<h2>Cost your first dish</h2>'
+    +'<ol class="steps">'
+    +'<li><div><b>Load ingredient prices</b><span>Scan a supplier invoice, or add an ingredient by hand with its pack size and price.</span></div></li>'
+    +'<li><div><b>Build the dish on the scales</b><span>Pick each ingredient and type in what it weighs. Batch sauces and stocks can be set up as prep recipes and used like any ingredient.</span></div></li>'
+    +'<li><div><b>Set the menu price</b><span>See the cost per portion, the price your GP target needs, and the GP you make at your current price.</span></div></li>'
+    +'</ol>'
+    +'<div class="empty-actions"><button class="btn" data-act="tab" data-tab="invoices">See invoices</button><button class="btn" data-act="add-ingredient">Add an ingredient</button><button class="btn btn-primary" data-act="new-dish">New dish</button></div>'
+    +'</div>'+exampleTicket()+'</div>';
+}
+function renderDishList(){
+  const host=$('#dishList'), stats=$('#dishStats'), tb=$('#dishToolbar');
+  if(S.dbState==='absent'){ host.innerHTML=emptyDishesHTML(); stats.innerHTML=''; tb.innerHTML=''; return; }
+  if(!S.ready.dish||!S.ready.ing){ host.innerHTML='<div class="loading">Loading your kitchen…</div>'; return; }
+  const all=[...S.dishes.values()];
+  if(!all.length){ stats.innerHTML=''; tb.innerHTML=''; host.innerHTML=emptyDishesHTML(); return; }
+
+  const dishes=all.filter(d=>d.kind!=='prep');
+  const sums=new Map(); dishes.forEach(d=>sums.set(d._id,dishSummary(d)));
+  const priced=dishes.filter(d=>sums.get(d._id).at);
+  const below=priced.filter(d=>{ const s=sums.get(d._id); return s.at.gp < s.target-0.05; });
+  const noPrice=dishes.filter(d=>!sums.get(d._id).at);
+  const avg=priced.length?priced.reduce((a,d)=>a+sums.get(d._id).at.gp,0)/priced.length:null;
+  const tgt=num(S.settings.targetGP)||DEFAULTS.targetGP;
+  stats.innerHTML='<div class="stats">'
+    +'<span class="stat">Dishes <b>'+dishes.length+'</b></span>'
+    +'<span class="stat">Average GP <b>'+pct(avg)+'</b> <span class="muted">target '+pct(tgt,0)+'</span></span>'
+    +'<span class="stat">Below target <b class="'+(below.length?'flag bad':'')+'">'+below.length+'</b></span>'
+    +'<span class="stat">No menu price yet <b>'+noPrice.length+'</b></span>'
+    +'</div>';
+
+  // toolbar (render once, keep focus)
+  if(!$('#dishSearch')){
+    tb.innerHTML='<div class="toolbar"><input class="input search" id="dishSearch" type="search" placeholder="Search dishes" aria-label="Search dishes"><div class="chips" id="dishChips"></div></div>';
+    $('#dishSearch').value=S.filters.dishQ;
+  }
+  const secs=[...new Set(dishes.map(d=>d.section).filter(Boolean))];
+  const chipDefs=[['all','All']].concat(secs.map(s=>[s,s]),[['__prep','Prep recipes'],['__below','Below target']]);
+  $('#dishChips').innerHTML=chipDefs.map(([v,l])=>'<button class="chip" data-act="dish-filter" data-val="'+esc(v)+'" aria-pressed="'+(S.filters.dishSec===v)+'">'+esc(l)+'</button>').join('');
+
+  const q=S.filters.dishQ.trim().toLowerCase();
+  const f=S.filters.dishSec;
+  let show=all.filter(d=>!q||(d.name||'').toLowerCase().includes(q));
+  if(f==='__prep') show=show.filter(d=>d.kind==='prep');
+  else if(f==='__below') show=show.filter(d=>below.indexOf(d)!==-1);
+  else if(f!=='all') show=show.filter(d=>d.kind!=='prep'&&d.section===f);
+
+  const ids=[]; show.forEach(d=>ids.push(d.updatedBy)); ensureNames(ids);
+
+  const order=s=>{ const i=SECTIONS.indexOf(s); return i===-1?99:i; };
+  const mains=show.filter(d=>d.kind!=='prep').sort((a,b)=>order(a.section)-order(b.section)||(a.name||'').localeCompare(b.name||''));
+  const preps=show.filter(d=>d.kind==='prep').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+
+  if(!mains.length&&!preps.length){ host.innerHTML='<div class="list"><div class="lines-empty">No dishes match. Clear the search or pick another filter.</div></div>'; return; }
+
+  let html='';
+  if(mains.length){
+    html+='<div class="list"><div class="list-head dish-grid"><span>Dish</span><span style="text-align:right">Cost/portion</span><span style="text-align:right">Menu price</span><span style="text-align:right">GP</span><span style="text-align:right">Target price</span></div>';
+    let lastSec=null;
+    for(const d of mains){
+      const s=sums.get(d._id);
+      if(f==='all'&&d.section!==lastSec){ html+='<div class="section-label">'+esc(d.section||'No section')+'</div>'; lastSec=d.section; }
+      const flags=[];
+      if(s.c.problems) flags.push('<span class="flag bad">'+s.c.problems+' line'+(s.c.problems>1?'s':'')+' need'+(s.c.problems>1?'':'s')+' attention</span>');
+      if(s.drift!==null&&Math.abs(s.drift)>=2) flags.push('<span class="flag '+(s.drift>0?'warn':'good')+'">Cost '+(s.drift>0?'up ':'down ')+pct(Math.abs(s.drift))+' since priced '+esc(fmtDate(d.pricedAt))+'</span>');
+      html+='<button class="row dish-grid" data-act="open-dish" data-id="'+esc(d._id)+'">'
+        +'<span class="row-main"><span class="row-name">'+esc(d.name||'Untitled dish')+'</span><span class="row-meta">'+fmtQty(s.c.portions)+' portion'+(s.c.portions===1?'':'s')+' · '+(d.lines||[]).length+' ingredients'+(d.updatedAt?' · updated '+esc(fmtDate(d.updatedAt))+(d.updatedBy?' by '+esc(who(d.updatedBy)):''):'')+'</span></span>'
+        +'<span class="fig"><span class="lbl">Cost</span><span class="val">'+money(s.c.perPortion)+'</span></span>'
+        +'<span class="fig"><span class="lbl">Menu</span><span class="val">'+(s.menu?money(s.menu):'<span class="muted">—</span>')+'</span></span>'
+        +'<span class="fig"><span class="lbl">GP</span>'+(s.at?'<span class="pill '+s.status+'">'+pct(s.at.gp)+'</span>':'<span class="pill none">no price</span>')+'</span>'
+        +'<span class="fig"><span class="lbl">At '+pct(s.target,0)+'</span><span class="val">'+money(s.sug.rounded)+'</span><span class="sub">at '+pct(s.target,0)+' GP</span></span>'
+        +'<span class="row-flags">'+flags.join('')+'</span>'
+        +'</button>';
+    }
+    html+='</div>';
+  }
+  if(preps.length){
+    html+='<div class="section-title"><h3>Prep recipes</h3><span class="muted">Batch sauces, stocks and bases you can use in dishes</span></div>';
+    html+='<div class="list"><div class="list-head dish-grid"><span>Prep</span><span style="text-align:right">Batch cost</span><span style="text-align:right">Makes</span><span style="text-align:right">Cost per</span><span style="text-align:right">Used in</span></div>';
+    for(const d of preps){
+      const p=prepSummary(d); const n=usedIn('prep:'+d._id).length;
+      const flags=[]; if(p.rc.problems) flags.push('<span class="flag bad">'+p.rc.problems+' line'+(p.rc.problems>1?'s':'')+' need'+(p.rc.problems>1?'':'s')+' attention</span>');
+      if(p.per===null&&!p.rc.problems) flags.push('<span class="flag warn">Set how much the batch makes</span>');
+      html+='<button class="row dish-grid" data-act="open-dish" data-id="'+esc(d._id)+'">'
+        +'<span class="row-main"><span class="row-name">'+esc(d.name||'Untitled prep')+'</span><span class="row-meta">'+esc(d.section||'Prep')+' · '+(d.lines||[]).length+' ingredients</span></span>'
+        +'<span class="fig"><span class="lbl">Batch</span><span class="val">'+money(p.rc.total)+'</span></span>'
+        +'<span class="fig"><span class="lbl">Makes</span><span class="val">'+(num(d.yieldQty)?esc(fmtQty(d.yieldQty)+' '+d.yieldUnit):'—')+'</span></span>'
+        +'<span class="fig"><span class="lbl">Cost per</span><span class="val">'+perLabel(p.per,p.dim)+'</span></span>'
+        +'<span class="fig"><span class="lbl">Used in</span><span class="val">'+n+' dish'+(n===1?'':'es')+'</span></span>'
+        +'<span class="row-flags">'+flags.join('')+'</span>'
+        +'</button>';
+    }
+    html+='</div>';
+  }
+  host.innerHTML=html;
+}
+
+/* ---------- Dish editor ---------- */
+let lineSeq=0;
+function mkLine(l){ return {key:'k'+(++lineSeq), ref:l&&l.ref||null, qty:l&&l.qty!==undefined&&l.qty!==null?String(l.qty):'', unit:l&&l.unit||'g', text:''}; }
+function draftFrom(d, kind){
+  return {
+    name:d?d.name||'':'', kind:d?d.kind||'dish':(kind||'dish'),
+    section:d?d.section||'':(kind==='prep'?'Sauce':'Main'),
+    portions:d&&d.portions!==undefined&&d.portions!==null?String(d.portions):'1',
+    yieldQty:d&&d.yieldQty!==undefined&&d.yieldQty!==null?String(d.yieldQty):'',
+    yieldUnit:d&&d.yieldUnit||'l',
+    lines:(d&&d.lines||[]).map(mkLine),
+    menuPrice:d&&d.menuPrice!==undefined&&d.menuPrice!==null?String(d.menuPrice):'',
+    targetGP:d&&d.targetGP!==undefined&&d.targetGP!==null?String(d.targetGP):'',
+    extrasPct:d&&d.extrasPct!==undefined&&d.extrasPct!==null?String(d.extrasPct):'',
+    notes:d&&d.notes||'',
+    resetPriced:false
+  };
+}
+function draftDish(){ const e=S.editor; return Object.assign({},e.draft,{_id:e.id||'__draft'}); }
+function openDish(id, kind){
+  const d=id?S.dishes.get(id):null;
+  if(id&&!d){ toast('That dish was deleted.','bad'); return; }
+  S.editor={id:id||null, draft:draftFrom(d,kind), dirty:false, base:d?d.updatedAt||'':'', remote:false, confirmDelete:false, saving:false};
+  if(!S.editor.draft.lines.length) S.editor.draft.lines.push(mkLine());
+  $('#dishListView').hidden=true; $('#dishEditor').hidden=false;
+  renderEditor(); updateSaveBar(); window.scrollTo(0,0);
+  if(!id) setTimeout(()=>{ const n=$('#ed-name'); if(n) n.focus(); },30);
+  requestWake();
+}
+function closeEditor(force){
+  if(S.editor&&S.editor.dirty&&!force){ S.editor.confirmClose=true; updateSaveBar(); return; }
+  S.editor=null; S.combo=null;
+  $('#dishEditor').hidden=true; $('#dishEditor').innerHTML=''; $('#dishListView').hidden=false;
+  updateSaveBar(); renderDishList(); releaseWake();
+}
+function sectionOptions(kind, current){
+  const list=kind==='prep'?PREP_TYPES:SECTIONS;
+  const opts=list.slice(); if(current&&opts.indexOf(current)===-1) opts.unshift(current);
+  return opts.map(s=>'<option'+(s===current?' selected':'')+'>'+esc(s)+'</option>').join('');
+}
+function unitOptions(cur){ return UNIT_KEYS.map(u=>'<option value="'+u+'"'+(u===cur?' selected':'')+'>'+u+'</option>').join(''); }
+function renderEditor(){
+  const e=S.editor, d=e.draft, isPrep=d.kind==='prep';
+  const ro=!writable()?' disabled':'';
+  const html=
+    '<div class="editor-top"><button class="back" data-act="close-editor">← All dishes</button><span class="muted" id="ed-meta"></span></div>'
+    +'<div id="remoteSlot"></div>'
+    +'<div class="editor-grid"><div class="editor-main">'
+      +'<input class="name-input" id="ed-name" placeholder="'+(isPrep?'Prep recipe name, e.g. Hollandaise':'Dish name, e.g. Pan-roast hake')+'" value="'+esc(d.name)+'" aria-label="Name"'+ro+'>'
+      +'<div class="title-meta">'
+        +'<div class="seg" role="group" aria-label="Type"><button data-act="kind" data-val="dish" aria-pressed="'+(!isPrep)+'"'+ro+'>Dish</button><button data-act="kind" data-val="prep" aria-pressed="'+isPrep+'"'+ro+'>Prep recipe</button></div>'
+        +'<select class="select" id="ed-section" aria-label="'+(isPrep?'Prep type':'Menu section')+'"'+ro+'>'+sectionOptions(d.kind,d.section)+'</select>'
+      +'</div>'
+      +'<div class="panel">'
+        +'<div class="lines-head"><span>Ingredient</span><span class="r">Weight / qty</span><span>Unit</span><span class="r">Cost</span><span></span></div>'
+        +'<div class="lines" id="ed-lines"></div>'
+        +'<div class="lines-foot"><button class="btn btn-ghost" data-act="add-line"'+ro+'>+ Add ingredient</button><span class="muted num" id="ed-linetotal"></span></div>'
+        +(isPrep
+          ?'<div class="yield-row"><label for="ed-yieldQty">This batch makes</label><input class="input" id="ed-yieldQty" inputmode="decimal" value="'+esc(d.yieldQty)+'" placeholder="0"'+ro+'><select class="select" id="ed-yieldUnit" aria-label="Batch unit"'+ro+'>'+unitOptions(d.yieldUnit)+'</select><span class="muted">once cooked and strained</span></div>'
+          :'<div class="yield-row"><label for="ed-portions">This recipe makes</label><input class="input" id="ed-portions" inputmode="decimal" value="'+esc(d.portions)+'"'+ro+'><span>portion(s)</span></div>')
+      +'</div>'
+      +'<label class="field notes-field"><span>Method, allergens and plating notes</span><textarea class="input" id="ed-notes" placeholder="Optional"'+ro+'>'+esc(d.notes)+'</textarea></label>'
+    +'</div>'
+    +'<aside class="editor-side" id="ed-side"></aside>'
+    +'</div>';
+  $('#dishEditor').innerHTML=html;
+  renderLines();
+  renderDocket();
+  recalcEditor();
+}
+function lineRowHTML(l){
+  const ro=!writable()?' disabled':'';
+  const r=resolveRef(l.ref, ctx());
+  const val=r?r.name:l.text;
+  return '<div class="line" data-key="'+l.key+'">'
+    +'<div class="combo"><input class="input ing-input" data-key="'+l.key+'" value="'+esc(val)+'" placeholder="Search ingredients" autocomplete="off" aria-label="Ingredient" role="combobox" aria-expanded="false"'+ro+'><div class="line-sub" data-sub="'+l.key+'"></div><div class="combo-list" data-list="'+l.key+'" role="listbox" hidden></div></div>'
+    +'<div class="qty-wrap"><input class="input qty" data-key="'+l.key+'" inputmode="decimal" value="'+esc(l.qty)+'" placeholder="0" aria-label="Weight or quantity"'+ro+'></div>'
+    +'<select class="select unit" data-key="'+l.key+'" aria-label="Unit"'+ro+'>'+unitOptions(l.unit)+'</select>'
+    +'<div class="line-cost" data-cost="'+l.key+'">—</div>'
+    +'<button class="icon-btn" data-act="del-line" data-key="'+l.key+'" aria-label="Remove line"'+ro+'>×</button>'
+    +'</div>';
+}
+function renderLines(){
+  const host=$('#ed-lines'); if(!host) return;
+  const ls=S.editor.draft.lines;
+  host.innerHTML=ls.length?ls.map(lineRowHTML).join(''):'<div class="lines-empty">No ingredients yet. Add the first one and weigh it.</div>';
+}
+function errText(c, l){
+  switch(c.err){
+    case 'unlinked': return l.text?'Pick an ingredient from the list, or add it as new':'';
+    case 'missing': return 'This ingredient was deleted. Pick another.';
+    case 'qty': return c.r?subText(c.r):'';
+    case 'price': return 'No price yet. <button class="btn-ghost" data-act="fix-price" data-ref="'+esc(c.r.id)+'">Add a price</button>';
+    case 'prepyield': return 'Set how much this prep batch makes to cost it.';
+    case 'prepcost': return 'This prep recipe has no costed ingredients yet.';
+    case 'loop': return 'A prep recipe can’t use itself.';
+    case 'dim': {
+      const d=c.r.dim;
+      if(d==='mass') return 'Bought by weight. Use g or kg, or set an average weight per item.';
+      if(d==='vol') return 'Bought by volume. Use ml or l.';
+      if(d==='count') return 'Bought by count. Use “each”, or <button class="btn-ghost" data-act="fix-price" data-ref="'+esc(c.r.id)+'">set an average weight</button>.';
+      return 'Unit doesn’t match how this is bought.';
+    }
+    default: return '';
+  }
+}
+function subText(r){
+  if(r.kind==='prep'){ const p=prepPerBase(r.item, ctx(), []); return 'Prep recipe · '+perLabel(p, r.dim); }
+  const i=r.item; const y=num(i.yieldPct);
+  return perLabel(ingPerBase(i), r.dim)+(y&&y<100?' usable ('+fmtQty(y)+'% yield)':'')+(i.supplier?' · '+esc(i.supplier):'');
+}
+function recalcEditor(){
+  const e=S.editor; if(!e) return;
+  const d=draftDish();
+  const isPrep=d.kind==='prep';
+  const c=isPrep?Object.assign(recipeCost(d,ctx(),[]),{}):dishCost(d,ctx());
+  d.lines.forEach((l,i)=>{
+    const lc=c.lines[i];
+    const costEl=$('[data-cost="'+l.key+'"]'), subEl=$('[data-sub="'+l.key+'"]');
+    if(costEl){ costEl.textContent=lc.cost!==null?money(lc.cost):'—'; costEl.classList.toggle('err',lc.cost===null); }
+    if(subEl){
+      if(lc.cost!==null||lc.err==='qty'){ subEl.className='line-sub'; subEl.innerHTML=lc.r?subText(lc.r):''; }
+      else { const t=errText(lc,l); subEl.className='line-sub'+(lc.err==='unlinked'&&!l.text?'':' err'); subEl.innerHTML=t; }
+    }
+  });
+  const lt=$('#ed-linetotal'); if(lt) lt.textContent=d.lines.length?'Ingredients '+money(c.total):'';
+  updateDocket(c);
+  const meta=$('#ed-meta');
+  if(meta){ const src=e.id?S.dishes.get(e.id):null; ensureNames(src?[src.updatedBy]:[]); meta.textContent=src&&src.updatedAt?'Last saved '+fmtDate(src.updatedAt)+(src.updatedBy?' by '+who(src.updatedBy):''):''; }
+  renderRemote();
+}
+function renderDocket(){
+  const e=S.editor, d=e.draft, isPrep=d.kind==='prep';
+  const ro=!writable()?' disabled':'';
+  const side=$('#ed-side');
+  if(isPrep){
+    side.innerHTML='<div class="docket"><div class="docket-title">Prep costing<small id="dk-name"></small></div>'
+      +'<div class="dk-row"><span class="k">Ingredients</span><span class="v" id="dk-total">—</span></div>'
+      +'<div class="dk-row"><span class="k">Batch makes</span><span class="v" id="dk-yield">—</span></div>'
+      +'<div class="dk-big accent"><span class="k" id="dk-perlabel">Cost per</span><span class="v" id="dk-per">—</span></div>'
+      +'<div class="dk-note" id="dk-prepnote"></div>'
+      +'<div class="dk-sep"></div>'
+      +'<div class="dk-row"><span class="k">Used in</span><span class="v" id="dk-used">—</span></div>'
+      +'</div>';
+    return;
+  }
+  side.innerHTML='<div class="docket"><div class="docket-title">Costing<small id="dk-name"></small></div>'
+    +'<div class="dk-row"><span class="k">Ingredients</span><span class="v" id="dk-total">—</span></div>'
+    +'<div class="dk-row inputrow"><label class="k" for="ed-extras">Extras allowance<br><small class="muted">oil, seasoning, garnish</small></label><span class="suffix-input"><input class="input" id="ed-extras" inputmode="decimal" value="'+esc(d.extrasPct)+'" placeholder="'+esc(fmtQty(S.settings.extrasPct))+'"'+ro+'><span class="suf">%</span></span></div>'
+    +'<div class="dk-row"><span class="k" id="dk-portions">÷ 1 portion</span><span class="v" id="dk-batch">—</span></div>'
+    +'<div class="dk-big"><span class="k">Cost per portion</span><span class="v" id="dk-pp">—</span></div>'
+    +'<div class="dk-sep"></div>'
+    +'<div class="dk-row inputrow"><label class="k" for="ed-target">Target GP</label><span class="suffix-input"><input class="input" id="ed-target" inputmode="decimal" value="'+esc(d.targetGP)+'" placeholder="'+esc(fmtQty(S.settings.targetGP))+'"'+ro+'><span class="suf">%</span></span></div>'
+    +'<div class="dk-big accent"><span class="k">Charge at least</span><span class="v" id="dk-sug">—</span></div>'
+    +'<div class="dk-note" id="dk-sugnote"></div>'
+    +'<div class="dk-sep"></div>'
+    +'<div class="dk-row inputrow"><label class="k" for="ed-menu">Menu price <small class="muted">inc VAT</small></label><span class="prefix-input"><span class="pre">£</span><input class="input" id="ed-menu" inputmode="decimal" value="'+esc(d.menuPrice)+'" placeholder="0.00"'+ro+'></span></div>'
+    +'<div class="dk-row"><span class="k">GP at menu price</span><span class="v" id="dk-gp">—</span></div>'
+    +'<div class="dk-row"><span class="k">Food cost</span><span class="v" id="dk-cpct">—</span></div>'
+    +'<div class="dk-row"><span class="k">Profit per portion <small class="muted">ex VAT</small></span><span class="v" id="dk-profit">—</span></div>'
+    +'<div id="dk-alert"></div>'
+    +'</div>';
+}
+function updateDocket(c){
+  const e=S.editor, d=e.draft, isPrep=d.kind==='prep';
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.innerHTML=v; };
+  if(isPrep){
+    const dd=draftDish();
+    const per=prepPerBase(dd, ctx(), []);
+    const dim=dimOf(d.yieldUnit);
+    set('dk-total',money(c.total));
+    set('dk-yield',num(d.yieldQty)?esc(fmtQty(d.yieldQty)+' '+d.yieldUnit):'—');
+    set('dk-perlabel',dim==='mass'?'Cost per kg':dim==='vol'?'Cost per litre':'Cost each');
+    set('dk-per',per===null?'—':money(dim==='count'?per:per*1000));
+    set('dk-prepnote',per===null?'Enter how much the batch makes to cost it per kg or litre.':(dim==='count'?'':'That’s '+money(per*(dim==='mass'?100:100))+' per 100'+(dim==='mass'?'g':'ml')+'.'));
+    const used=e.id?usedIn('prep:'+e.id):[];
+    set('dk-used',used.length?esc(used.map(x=>x.name||'Untitled').join(', ')):'Not used yet');
+    return;
+  }
+  const vat=num(S.settings.vatRate)||0, step=num(S.settings.roundStep)||0;
+  const target=targetFor(d,S.settings);
+  set('dk-total',money(c.total));
+  set('dk-portions','÷ '+fmtQty(c.portions)+' portion'+(c.portions===1?'':'s'));
+  set('dk-batch',money(c.withExtras));
+  set('dk-pp',money(c.perPortion));
+  const sug=priceFor(c.perPortion,target,vat,step);
+  set('dk-sug',c.total>0?money(sug.rounded):'—');
+  set('dk-sugnote',c.total>0?'inc '+fmtQty(vat)+'% VAT, rounded up from '+money(sug.gross)+'. Ex VAT: '+money(sug.net)+'.':'Add ingredients to see the price your target needs.');
+  const menu=num(d.menuPrice);
+  const at=(menu!==null&&menu>0&&c.total>0)?gpAt(menu,c.perPortion,vat):null;
+  if(at){
+    const st=gpStatus(at.gp,target);
+    set('dk-gp','<span class="pill '+st+'">'+pct(at.gp)+'</span>');
+    set('dk-cpct',pct(at.costPct));
+    set('dk-profit',money(at.profit));
+  } else { set('dk-gp','—'); set('dk-cpct','—'); set('dk-profit','—'); }
+  // drift alert
+  let alert='';
+  const src=e.id?S.dishes.get(e.id):null;
+  const pc=src?num(src.pricedCost):null;
+  if(src&&pc&&menu!==null&&!d.resetPriced&&num(src.menuPrice)===menu&&c.perPortion>0){
+    const drift=(c.perPortion-pc)/pc*100;
+    if(Math.abs(drift)>=2){
+      alert='<div class="dk-alert">Cost per portion has gone '+(drift>0?'up':'down')+' '+pct(Math.abs(drift))+' since this price was set on '+esc(fmtDate(src.pricedAt))+' (was '+money(pc)+'). '
+        +(writable()?'<button class="btn-ghost" data-act="keep-price">Keep this price and clear the alert</button>':'')+'</div>';
+    }
+  }
+  set('dk-alert',alert);
+}
+function renderRemote(){
+  const slot=$('#remoteSlot'); if(!slot) return;
+  slot.innerHTML=S.editor&&S.editor.remote?'<div class="notice remote"><div><b>'+esc(S.editor.remote)+' saved a newer version of this dish</b> while you were editing. <button class="btn btn-sm" data-act="load-remote">Load their version</button> or save yours to replace it.</div></div>':'';
+}
+function markDirty(){
+  if(!S.editor) return;
+  if(!S.editor.dirty){ S.editor.dirty=true; }
+  S.editor.confirmClose=false;
+  updateSaveBar();
+}
+function updateSaveBar(){
+  const bar=$('#saveBar');
+  const e=S.editor;
+  if(S.tab!=='dishes'||!e){ bar.hidden=true; return; }
+  bar.hidden=false;
+  const st=$('#saveStatus'), act=$('#saveActions');
+  const src=e.id?S.dishes.get(e.id):null;
+  const isPrep=e.draft.kind==='prep';
+  if(e.confirmClose){
+    st.className='save-status dirty'; st.textContent='You have unsaved changes.';
+    act.innerHTML='<button class="btn" data-act="close-discard">Discard changes</button><button class="btn btn-primary" data-act="save-dish">Save</button>';
+    return;
+  }
+  if(e.confirmDelete){
+    const used=e.id&&isPrep?usedIn('prep:'+e.id):[];
+    st.className='save-status dirty'; st.textContent='Delete this '+(isPrep?'prep recipe':'dish')+'?'+(used.length?' It’s used in '+used.length+' dish'+(used.length>1?'es':'')+', which will show a missing line.':'');
+    act.innerHTML='<button class="btn" data-act="cancel-delete">Keep it</button><button class="btn btn-danger solid" data-act="confirm-delete">Delete</button>';
+    return;
+  }
+  st.className='save-status'+(e.dirty?' dirty':'');
+  st.textContent=!writable()?'View only':e.saving?'Saving…':e.dirty?'Unsaved changes':(src?'All changes saved':'New '+(isPrep?'prep recipe':'dish'));
+  act.innerHTML=(e.id&&writable()?'<button class="btn btn-danger" data-act="delete-dish">Delete</button>':'')
+    +'<button class="btn btn-primary" data-act="save-dish"'+(!writable()||e.saving?' disabled':'')+'>Save '+(isPrep?'prep recipe':'dish')+'</button>';
+}
+async function saveDish(){
+  const e=S.editor; if(!e||!writable()) return;
+  const d=e.draft;
+  if(!d.name.trim()){ toast('Give it a name before saving.','bad'); const n=$('#ed-name'); if(n) n.focus(); return; }
+  const lines=[]; let unlinked=0;
+  for(const l of d.lines){
+    const q=num(l.qty);
+    if(!l.ref&&!l.text.trim()&&q===null) continue;
+    if(!l.ref){ unlinked++; continue; }
+    lines.push({ref:l.ref, qty:q===null?0:q, unit:l.unit});
+  }
+  if(unlinked){ toast(unlinked+' line'+(unlinked>1?'s aren’t':' isn’t')+' linked to an ingredient. Pick one from the list or remove the line.','bad'); return; }
+  const src=e.id?S.dishes.get(e.id):null;
+  const isPrep=d.kind==='prep';
+  const doc={
+    name:d.name.trim(), kind:d.kind, section:d.section||'', lines,
+    portions:isPrep?null:(num(d.portions)>0?num(d.portions):1),
+    yieldQty:isPrep?num(d.yieldQty):null, yieldUnit:isPrep?d.yieldUnit:null,
+    menuPrice:isPrep?null:num(d.menuPrice),
+    targetGP:isPrep?null:num(d.targetGP),
+    extrasPct:isPrep?null:num(d.extrasPct),
+    notes:d.notes||'',
+    pricedCost:src?(src.pricedCost===undefined?null:src.pricedCost):null,
+    pricedAt:src?(src.pricedAt||null):null,
+    createdAt:src&&src.createdAt||nowISO(), createdBy:src&&src.createdBy||S.me||null,
+    updatedAt:nowISO(), updatedBy:S.me||null
+  };
+  if(!isPrep&&doc.menuPrice!==null){
+    const c=dishCost(Object.assign({},doc,{_id:e.id||'__draft'}),ctx());
+    const priceChanged=!src||num(src.menuPrice)!==doc.menuPrice;
+    if(priceChanged||d.resetPriced||doc.pricedCost===null){ doc.pricedCost=Math.round(c.perPortion*10000)/10000; doc.pricedAt=todayISO(); }
+  }
+  if(isPrep){ doc.pricedCost=null; doc.pricedAt=null; }
+  const id=e.id||newId('d_');
+  e.saving=true; updateSaveBar();
+  try{
+    await S.db.collection('dishes').doc(id).set(doc);
+    if(S.canWrite===null) S.canWrite=true;
+    e.id=id; e.dirty=false; e.saving=false; e.base=doc.updatedAt; e.remote=false; d.resetPriced=false; e.confirmClose=false;
+    toast(isPrep?'Prep recipe saved':'Dish saved');
+  }catch(err){ e.saving=false; writeError(err); }
+  updateSaveBar(); recalcEditor();
+}
+async function deleteDish(){
+  const e=S.editor; if(!e||!e.id) return;
+  try{ await S.db.collection('dishes').doc(e.id).delete(); toast('Deleted'); closeEditor(true); }
+  catch(err){ writeError(err); }
+}
+
+/* combobox */
+function comboItems(q){
+  const selfId=S.editor&&S.editor.id;
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean);
+  const items=[];
+  for(const ing of S.ingredients.values()){
+    const p=ingPerBase(ing);
+    items.push({ref:ing._id, name:ing.name||'Unnamed', sub:(p===null?'no price':perLabel(p,dimOf(ing.packUnit))), kind:'ing'});
+  }
+  for(const d of S.dishes.values()){
+    if(d.kind==='prep'&&d._id!==selfId){ const p=prepPerBase(d,ctx(),[]); items.push({ref:'prep:'+d._id, name:d.name||'Untitled prep', sub:'prep · '+perLabel(p,dimOf(d.yieldUnit)), kind:'prep'}); }
+  }
+  const t0=terms[0]||'';
+  return items.filter(it=>terms.every(t=>it.name.toLowerCase().includes(t)))
+    .sort((a,b)=>{ const as=a.name.toLowerCase().startsWith(t0)?0:1, bs=b.name.toLowerCase().startsWith(t0)?0:1; return as-bs||a.name.localeCompare(b.name); })
+    .slice(0,8);
+}
+function openCombo(key){
+  const input=$('.ing-input[data-key="'+key+'"]'); const list=$('[data-list="'+key+'"]');
+  if(!input||!list) return;
+  const q=input.value.trim();
+  const r=S.editor.draft.lines.find(l=>l.key===key);
+  const rr=r&&r.ref?resolveRef(r.ref,ctx()):null;
+  const query=(rr&&rr.name===q)?'':q;
+  const items=comboItems(query);
+  S.combo={key, items, idx:items.length?0:-1, q};
+  let html=items.map((it,i)=>'<div class="combo-opt" role="option" data-act="combo-pick" data-key="'+key+'" data-i="'+i+'" aria-selected="'+(i===S.combo.idx)+'"><span class="on">'+esc(it.name)+'</span><span class="os">'+esc(it.sub)+'</span></div>').join('');
+  if(!items.length) html+='<div class="combo-none">'+(S.ingredients.size?'No ingredient called “'+esc(q)+'” yet.':'No ingredients yet.')+'</div>';
+  if(q&&writable()) html+='<div class="combo-opt add" role="option" data-act="combo-new" data-key="'+key+'">+ Add “'+esc(q)+'” as a new ingredient</div>';
+  else if(!items.length&&writable()) html+='<div class="combo-opt add" role="option" data-act="combo-new" data-key="'+key+'">+ Add a new ingredient</div>';
+  list.innerHTML=html; list.hidden=false; input.setAttribute('aria-expanded','true');
+}
+function closeCombo(){
+  if(!S.combo) return;
+  const list=$('[data-list="'+S.combo.key+'"]'); if(list){ list.hidden=true; list.innerHTML=''; }
+  const input=$('.ing-input[data-key="'+S.combo.key+'"]'); if(input) input.setAttribute('aria-expanded','false');
+  S.combo=null;
+}
+function pickRef(key, ref){
+  const l=S.editor.draft.lines.find(x=>x.key===key); if(!l) return;
+  l.ref=ref;
+  const r=resolveRef(ref,ctx());
+  l.text=r?r.name:'';
+  if(r&&r.dim&&dimOf(l.unit)!==r.dim&&!(r.eachWeightG>0)){ l.unit=r.dim==='mass'?'g':r.dim==='vol'?'ml':'each'; }
+  const input=$('.ing-input[data-key="'+key+'"]'); if(input) input.value=l.text;
+  const unitSel=$('select.unit[data-key="'+key+'"]'); if(unitSel) unitSel.value=l.unit;
+  closeCombo(); markDirty(); recalcEditor();
+  const q=$('.qty[data-key="'+key+'"]'); if(q){ q.focus(); try{q.select();}catch(e){} }
+}
+function comboHighlight(){
+  if(!S.combo) return;
+  $$('[data-list="'+S.combo.key+'"] .combo-opt[data-i]').forEach(el=>el.setAttribute('aria-selected',String(Number(el.dataset.i)===S.combo.idx)));
+}
+
+/* ---------- Ingredients ---------- */
+function renderIngList(){
+  const host=$('#ingList'), tb=$('#ingToolbar');
+  if(S.dbState==='absent'){ host.innerHTML='<div class="list"><div class="lines-empty">Reload the page and sign in again.</div></div>'; return; }
+  if(!S.ready.ing){ host.innerHTML='<div class="loading">Loading ingredients…</div>'; return; }
+  if(!$('#ingSearch')){
+    tb.innerHTML='<div class="toolbar"><input class="input search" id="ingSearch" type="search" placeholder="Search ingredients or suppliers" aria-label="Search ingredients">'
+      +'<select class="select" id="ingCat" aria-label="Category" style="width:auto"><option value="all">All categories</option>'+CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select>'
+      +'<select class="select" id="ingSort" aria-label="Sort" style="width:auto"><option value="name">A–Z</option><option value="recent">Recently updated</option><option value="rise">Biggest price rise</option><option value="stale">Oldest price</option></select></div>';
+    $('#ingSearch').value=S.filters.ingQ; $('#ingCat').value=S.filters.ingCat; $('#ingSort').value=S.filters.ingSort;
+  }
+  const all=[...S.ingredients.values()];
+  if(!all.length){
+    host.innerHTML='<div class="empty" style="grid-template-columns:minmax(0,1fr)"><div><h2>No ingredients yet</h2><p class="muted" style="margin:8px 0 16px;max-width:60ch">Scan a supplier invoice to load prices in one go, or add ingredients one at a time with the pack size and price you pay.</p><div class="empty-actions"><button class="btn" data-act="tab" data-tab="invoices">See invoices</button><button class="btn btn-primary" data-act="add-ingredient">Add ingredient</button></div></div></div>';
+    return;
+  }
+  const q=S.filters.ingQ.trim().toLowerCase();
+  let show=all.filter(i=>!q||(i.name||'').toLowerCase().includes(q)||(i.supplier||'').toLowerCase().includes(q)||(i.code||'').toLowerCase().includes(q));
+  if(S.filters.ingCat!=='all') show=show.filter(i=>i.category===S.filters.ingCat);
+  const s=S.filters.ingSort;
+  if(s==='recent') show.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+  else if(s==='rise') show.sort((a,b)=>((ingChange(b)||{pct:-1e9}).pct)-((ingChange(a)||{pct:-1e9}).pct));
+  else if(s==='stale') show.sort((a,b)=>(a.lastPriceAt||'').localeCompare(b.lastPriceAt||''));
+  else show.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  if(!show.length){ host.innerHTML='<div class="list"><div class="lines-empty">Nothing matches. Clear the search or pick another category.</div></div>'; return; }
+  const usage=new Map();
+  for(const d of S.dishes.values()) for(const l of (d.lines||[])) usage.set(l.ref,(usage.get(l.ref)||0)+1);
+  let html='<div class="list"><div class="list-head ing-grid"><span>Ingredient</span><span style="text-align:right">Pack · price</span><span style="text-align:right">Usable cost</span><span style="text-align:right">Last change</span></div>';
+  for(const i of show){
+    const per=ingPerBase(i); const dim=dimOf(i.packUnit); const ch=ingChange(i); const age=daysSince(i.lastPriceAt);
+    const y=num(i.yieldPct);
+    const n=usage.get(i._id)||0;
+    let chHTML='<span class="muted">—</span>';
+    if(ch&&Math.abs(ch.pct)>=0.1) chHTML='<span class="pill '+(ch.pct>0?(ch.pct>=10?'bad':'warn'):'good')+'">'+(ch.pct>0?'+':'−')+pct(Math.abs(ch.pct))+'</span>';
+    const flags=[];
+    if(num(i.packPrice)===null) flags.push('<span class="flag bad">No price yet</span>');
+    else if(age!==null&&age>60) flags.push('<span class="flag warn">Price is '+age+' days old</span>');
+    html+='<button class="row ing-grid" data-act="open-ing" data-id="'+esc(i._id)+'">'
+      +'<span class="row-main"><span class="row-name">'+esc(i.name||'Unnamed')+'</span><span class="row-meta">'+esc([i.category,i.supplier].filter(Boolean).join(' · ')||'No category')+' · '+(n?'in '+n+' recipe'+(n>1?'s':''):'not used yet')+'</span></span>'
+      +'<span class="fig"><span class="lbl">Pack</span><span class="val">'+money(num(i.packPrice))+'</span><span class="sub">'+esc(packLabel(i))+'</span></span>'
+      +'<span class="fig"><span class="lbl">Usable</span><span class="val">'+perLabel(per,dim)+'</span><span class="sub">'+(y&&y<100?fmtQty(y)+'% yield':'no trim loss')+'</span></span>'
+      +'<span class="fig"><span class="lbl">Change</span>'+chHTML+'<span class="sub">'+(i.lastPriceAt?esc(fmtDate(i.lastPriceAt)):'')+'</span></span>'
+      +'<span class="row-flags">'+flags.join('')+'</span>'
+      +'</button>';
+  }
+  html+='</div>';
+  host.innerHTML=html;
+}
+
+/* ingredient sheet */
+function openIngredient(id, opts){
+  opts=opts||{};
+  const ing=id?S.ingredients.get(id):null;
+  if(id&&!ing){ toast('That ingredient was deleted.','bad'); return; }
+  S.sheet={id:id||null, onSaved:opts.onSaved||null, confirmDelete:false};
+  const v=ing||{name:opts.name||'',category:'',supplier:'',code:'',packQty:'',packUnit:'kg',packPrice:'',yieldPct:'',eachWeightG:'',notes:''};
+  const ro=!writable()?' disabled':'';
+  const hist=(ing&&ing.history)||[];
+  const used=id?usedIn(id):[];
+  let histHTML='';
+  if(hist.length){
+    histHTML='<div class="field"><span>Price history</span><div class="hist">'+hist.slice(0,10).map(h=>{
+      const raw=ingRawPerBase(h);
+      return '<div class="hist-row"><span class="num muted">'+esc(fmtDate(h.at))+'</span><span>'+money(num(h.packPrice))+' for '+esc(fmtQty(h.packQty)+' '+h.packUnit)+' <span class="muted">· '+esc(h.ref?(h.supplier?h.supplier+' ':'')+h.ref:(h.source==='manual'?'entered by hand':(h.supplier||'')))+'</span></span><span class="num">'+perLabel(raw,dimOf(h.packUnit))+'</span></div>';
+    }).join('')+'</div></div>';
+  }
+  $('#sheetPanel').innerHTML=
+    '<div class="sheet-head"><h2 id="sheetTitle">'+(ing?esc(ing.name||'Ingredient'):'New ingredient')+'</h2><button class="icon-btn" data-act="sheet-close" aria-label="Close">×</button></div>'
+    +'<div class="sheet-body">'
+      +'<label class="field"><span>Name</span><input class="input" id="sh-name" value="'+esc(v.name)+'" placeholder="e.g. Onions, brown"'+ro+'><span class="hint" id="sh-dupe"></span></label>'
+      +'<div class="grid2">'
+        +'<label class="field"><span>Category</span><select class="select" id="sh-cat"'+ro+'><option value="">Choose…</option>'+CATEGORIES.map(c=>'<option'+(c===v.category?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'
+        +'<label class="field"><span>Supplier</span><input class="input" id="sh-supplier" value="'+esc(v.supplier)+'" placeholder="e.g. Brakes"'+ro+'></label>'
+      +'</div>'
+      +'<div class="grid3">'
+        +'<label class="field"><span>Pack size</span><input class="input num" id="sh-packQty" inputmode="decimal" value="'+esc(fmtQty(v.packQty))+'" placeholder="25"'+ro+'></label>'
+        +'<label class="field"><span>Unit</span><select class="select" id="sh-packUnit"'+ro+'>'+unitOptions(v.packUnit||'kg')+'</select></label>'
+        +'<label class="field"><span>Pack price ex VAT</span><span class="prefix-input"><span class="pre">£</span><input class="input num" id="sh-packPrice" inputmode="decimal" value="'+esc(num(v.packPrice)===null?'':String(v.packPrice))+'" placeholder="0.00"'+ro+'></span></label>'
+      +'</div>'
+      +'<div class="grid2">'
+        +'<label class="field"><span>Usable yield</span><span class="suffix-input"><input class="input num" id="sh-yield" inputmode="decimal" value="'+esc(fmtQty(v.yieldPct))+'" placeholder="100"'+ro+'><span class="suf">%</span></span><span class="hint">What’s left after peeling, trimming or boning. Leave blank for 100%.</span></label>'
+        +'<label class="field"><span>Average weight of one</span><span class="suffix-input"><input class="input num" id="sh-each" inputmode="decimal" value="'+esc(fmtQty(v.eachWeightG))+'" placeholder="optional"'+ro+'><span class="suf">g</span></span><span class="hint">Lets chefs weigh items you buy by count, or count items you buy by weight.</span></label>'
+      +'</div>'
+      +'<div class="preview" id="sh-preview"></div>'
+      +'<label class="field"><span>Product code</span><input class="input" id="sh-code" value="'+esc(v.code||'')+'" placeholder="Supplier’s code, optional"'+ro+'></label>'
+      +'<label class="field"><span>Notes</span><input class="input" id="sh-notes" value="'+esc(v.notes||'')+'" placeholder="Optional"'+ro+'></label>'
+      +histHTML
+      +(id?'<div class="used-in"><b>Used in:</b> '+(used.length?esc(used.map(d=>d.name||'Untitled').join(', ')):'no recipes yet')+'</div>':'')
+    +'</div>'
+    +'<div class="sheet-foot" id="sheetFoot"></div>';
+  renderSheetFoot();
+  $('#sheet').hidden=false;
+  sheetPreview();
+  setTimeout(()=>{ const n=$('#sh-name'); if(n&&!id) n.focus(); },30);
+}
+function renderSheetFoot(){
+  const sh=S.sheet; const foot=$('#sheetFoot'); if(!foot) return;
+  if(sh.confirmDelete){
+    const used=usedIn(sh.id);
+    foot.innerHTML='<div class="confirm-inline"><span>Delete this ingredient?'+(used.length?' '+used.length+' recipe'+(used.length>1?'s':'')+' will show a missing line.':'')+'</span></div><div class="save-actions"><button class="btn" data-act="sheet-delete-cancel">Keep it</button><button class="btn btn-danger solid" data-act="sheet-delete-confirm">Delete</button></div>';
+    return;
+  }
+  foot.innerHTML=(sh.id&&writable()?'<button class="btn btn-danger" data-act="sheet-delete">Delete</button>':'<span></span>')
+    +'<div class="save-actions"><button class="btn" data-act="sheet-close">Cancel</button>'+(writable()?'<button class="btn btn-primary" data-act="sheet-save">Save ingredient</button>':'')+'</div>';
+}
+function readSheet(){
+  return {
+    name:($('#sh-name').value||'').trim(), category:$('#sh-cat').value, supplier:($('#sh-supplier').value||'').trim(),
+    code:($('#sh-code').value||'').trim(), packQty:num($('#sh-packQty').value), packUnit:$('#sh-packUnit').value,
+    packPrice:num($('#sh-packPrice').value), yieldPct:num($('#sh-yield').value), eachWeightG:num($('#sh-each').value),
+    notes:($('#sh-notes').value||'').trim()
+  };
+}
+function sheetPreview(){
+  const p=$('#sh-preview'); if(!p) return;
+  const f=readSheet();
+  const raw=ingRawPerBase(f), per=ingPerBase(f), dim=dimOf(f.packUnit);
+  const dupe=[...S.ingredients.values()].find(i=>i._id!==S.sheet.id&&(i.name||'').trim().toLowerCase()===f.name.toLowerCase()&&f.name);
+  $('#sh-dupe').textContent=dupe?'There’s already an ingredient with this name'+(dupe.supplier?' from '+dupe.supplier:'')+'.':'';
+  if(raw===null){ p.innerHTML='<span class="muted">Enter the pack size and price to see the cost per '+(dim==='mass'?'kg':dim==='vol'?'litre':'item')+'.</span>'; return; }
+  const y=num(f.yieldPct);
+  p.innerHTML='Costs <span class="num">'+perLabel(raw,dim)+'</span> as bought'+(y&&y<100?', <span class="num">'+perLabel(per,dim)+'</span> usable at '+fmtQty(y)+'% yield':'')+'.'
+    +(dim!=='count'?' A 100'+(dim==='mass'?'g':'ml')+' portion costs <span class="num">'+money(per*100)+'</span>.':'');
+}
+function closeSheet(){ $('#sheet').hidden=true; $('#sheetPanel').innerHTML=''; S.sheet=null; }
+async function saveIngredient(){
+  if(!writable()) return;
+  const f=readSheet();
+  if(!f.name){ toast('Give the ingredient a name.','bad'); $('#sh-name').focus(); return; }
+  if(f.packQty===null||f.packQty<=0){ toast('Enter the pack size, e.g. 25 for a 25 kg sack.','bad'); $('#sh-packQty').focus(); return; }
+  if(f.packPrice!==null&&f.packPrice<0){ toast('The price can’t be negative.','bad'); return; }
+  if(f.yieldPct!==null&&(f.yieldPct<=0||f.yieldPct>100)){ toast('Yield must be between 1 and 100%.','bad'); return; }
+  const sh=S.sheet; const ex=sh.id?S.ingredients.get(sh.id):null;
+  const priceChanged=!ex||num(ex.packPrice)!==f.packPrice||num(ex.packQty)!==f.packQty||ex.packUnit!==f.packUnit;
+  let history=ex&&ex.history?clone(ex.history):[];
+  if(priceChanged&&f.packPrice!==null){
+    history=[{at:todayISO(),packPrice:f.packPrice,packQty:f.packQty,packUnit:f.packUnit,supplier:f.supplier,ref:null,source:'manual'}].concat(history.filter(h=>!(h.at===todayISO()&&h.source==='manual'))).slice(0,20);
+  }
+  const doc=Object.assign({},f,{
+    history,
+    lastPriceAt:priceChanged&&f.packPrice!==null?todayISO():(ex&&ex.lastPriceAt||null),
+    lastInvoiceRef:priceChanged?null:(ex&&ex.lastInvoiceRef||null),
+    createdAt:ex&&ex.createdAt||nowISO(), updatedAt:nowISO(), updatedBy:S.me||null
+  });
+  const id=sh.id||newId('i_');
+  try{
+    await S.db.collection('ingredients').doc(id).set(doc);
+    if(S.canWrite===null) S.canWrite=true;
+    const cb=sh.onSaved; closeSheet(); toast(ex?'Ingredient saved':'Ingredient added');
+    if(cb) cb(id);
+  }catch(err){ writeError(err); }
+}
+async function deleteIngredient(){
+  const sh=S.sheet; if(!sh||!sh.id) return;
+  try{ await S.db.collection('ingredients').doc(sh.id).delete(); closeSheet(); toast('Ingredient deleted'); }
+  catch(err){ writeError(err); }
+}
+
+/* ---------- Invoices ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('load')); document.head.appendChild(s); }); }
+async function loadPdfJs(){
+  if(window.pdfjsLib&&window.pdfjsWorker) return window.pdfjsLib;
+  if(!window.pdfjsLib) await loadScript(PDFJS+'pdf.min.js');
+  if(!window.pdfjsWorker) await loadScript(PDFJS+'pdf.worker.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function pdfToImages(file, max){
+  const lib=await loadPdfJs();
+  const data=new Uint8Array(await file.arrayBuffer());
+  const pdf=await lib.getDocument({data, isEvalSupported:false}).promise;
+  const out=[];
+  for(let p=1;p<=pdf.numPages&&out.length<max;p++){
+    const page=await pdf.getPage(p);
+    const vp1=page.getViewport({scale:1});
+    const scale=Math.min(2.4,1700/vp1.width);
+    const vp=page.getViewport({scale});
+    const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+    const g=c.getContext('2d'); g.fillStyle='#ffffff'; g.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:g, viewport:vp}).promise;
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+    if(blob) out.push(blob);
+  }
+  return {images:out, pages:pdf.numPages};
+}
+let scanLimits=null;
+async function getLimits(){
+  if(!S.sample) return null;
+  if(scanLimits) return scanLimits;
+  try{ scanLimits=await S.sample.limits(); }catch(e){ scanLimits=null; }
+  return scanLimits;
+}
+function scanAccept(){ const t=(scanLimits&&scanLimits.images&&scanLimits.images.mediaTypes)||['image/jpeg','image/png','image/webp']; return t.concat(['application/pdf']).join(','); }
+function addScanFiles(list){
+  const files=Array.from(list||[]).filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));
+  if(!files.length){ toast('Choose photos (JPEG or PNG) or a PDF of the invoice.','bad'); return; }
+  for(const f of files){ S.scan.files.push({file:f, url:/^image\//.test(f.type)?URL.createObjectURL(f):null, isPdf:!/^image\//.test(f.type)}); }
+  S.scan.status='idle'; S.scan.error=null; renderScan();
+}
+function clearScan(){
+  S.scan.files.forEach(f=>{ if(f.url) URL.revokeObjectURL(f.url); });
+  S.scan={files:[],status:'idle',result:null,ctl:null,error:null,startedAt:0,summary:null};
+  renderScan();
+}
+function scanUnavailableHTML(){
+  const last=S.invoices&&S.invoices.length?S.invoices[0]:null;
+  return '<div class="scan"><div class="notice info"><div><b>Invoices come in from your email automatically.</b> Every hour, new supplier invoices sent to the Roots inbox are read and the prices here are updated'+(last?' (latest: '+esc(last.supplier||'')+', '+esc(fmtDate(last.date))+')':'')+'. For a supplier who doesn’t email invoices, change the price on the Ingredients tab.</div></div></div>';
+}
+function renderScan(){
+  const host=$('#scanArea'); const sc=S.scan;
+  if(sc.status==='unavailable'){ host.innerHTML=scanUnavailableHTML(); return; }
+  if(sc.status==='reading'){
+    const secs=Math.round((Date.now()-sc.startedAt)/1000);
+    host.innerHTML='<div class="scan"><div class="reading"><h3>Reading the invoice…</h3><div class="bar"><i></i></div><p class="muted" id="scanElapsed">'+secs+'s · this usually takes under a minute. You’ll check every line before anything changes.</p><button class="btn" data-act="scan-stop">Stop</button></div></div>';
+    return;
+  }
+  if(sc.status==='review'){ renderReview(); return; }
+  if(sc.status==='done'){
+    const s=sc.summary||{};
+    host.innerHTML='<div class="scan"><div class="notice info"><div><b>Invoice saved.</b> Updated '+(s.updated||0)+' price'+(s.updated===1?'':'s')+(s.added?', added '+s.added+' new ingredient'+(s.added>1?'s':''):'')+(s.historyOnly?', and filed '+s.historyOnly+' older price'+(s.historyOnly>1?'s':'')+' to history':'')+'. Every dish using them has been recosted.</div></div><div class="scan-actions"><button class="btn btn-primary" data-act="scan-again">Scan another invoice</button><button class="btn" data-act="tab" data-tab="dishes">See dishes</button></div></div>';
+    return;
+  }
+  const max=(scanLimits&&scanLimits.images&&scanLimits.images.maxCount)||5;
+  const thumbs=sc.files.map((f,i)=>'<div class="thumb">'+(f.url?'<img src="'+esc(f.url)+'" alt="">':'<div><div class="pdf">PDF</div>'+esc(f.file.name.slice(0,28))+'</div>')+'<button class="x" data-act="scan-remove" data-i="'+i+'" aria-label="Remove">×</button></div>').join('');
+  host.innerHTML='<div class="scan">'
+    +'<label class="drop" id="dropZone" for="scanFiles"><strong>Add invoice pages</strong><span>Take a photo of each page, choose a PDF, or drag files here. Up to '+max+' pages per invoice. Paste works too.</span><span class="btn btn-sm" aria-hidden="true">Choose files</span></label>'
+    +'<input type="file" id="scanFiles" class="visually-hidden" multiple accept="'+esc(scanAccept())+'">'
+    +(sc.files.length?'<div class="thumbs">'+thumbs+'</div>':'')
+    +(sc.error?'<div class="notice" style="margin-top:14px"><div>'+esc(sc.error)+'</div></div>':'')
+    +'<div class="scan-actions"><button class="btn btn-primary" data-act="scan-read"'+(sc.files.length&&writable()?'':' disabled')+'>Read invoice</button>'+(sc.files.length?'<button class="btn" data-act="scan-clear">Clear</button>':'')+(!writable()&&S.db?'<span class="muted">View-only access can’t import invoices.</span>':'')+'</div>'
+    +'</div>';
+}
+function buildPrompt(){
+  const list=sortedIngredients().slice(0,600).map(i=>i._id+' | '+(i.name||'')+' | '+(i.supplier||'-')+' | '+packLabel(i)).join('\n');
+  return 'You are reading a UK food supplier invoice or delivery note for a restaurant kitchen ('+(S.settings.kitchenName||'HCM London')+'). The attached images are the pages of ONE invoice, in order.\n\n'
+  +'Extract every purchased line. Reply with only a JSON object in this shape:\n'
+  +'{"supplier":"Brakes","invoiceDate":"2026-10-14","invoiceRef":"INV-10442","netTotal":412.30,"lines":[{"description":"Onions Brown 25kg","code":"10234","qty":1,"packQty":25,"packUnit":"kg","packPrice":14.20,"lineTotal":14.20,"isFood":true,"matchId":null,"name":"Onions, brown","category":"Veg & fruit","confidence":"high","note":null}]}\n\n'
+  +'Rules:\n'
+  +'- supplier: the company that issued the invoice (never the restaurant itself). invoiceDate: YYYY-MM-DD; UK dates are day/month/year. invoiceRef: the invoice or delivery note number. netTotal: the total before VAT, or null.\n'
+  +'- One entry per product line. Skip delivery charges, fuel surcharges, deposits, returns and credits.\n'
+  +'- packQty and packUnit describe ONE unit of what was bought, as the total amount it contains, using only "kg", "g", "l", "ml" or "each". Examples: "Onions 25kg" is 25 kg. A case of "Milk 12x1L" is 12 l. "Eggs 15 doz" is 180 each. "Lemons x80" is 80 each. "Double cream 2L" is 2 l. "Tinned tomatoes 6x2.5kg" is 15 kg.\n'
+  +'- packPrice: the price of ONE such unit excluding VAT, after any discount. If a line is priced per kg with a delivered weight (catch weight, e.g. 4.36 kg @ £12.50/kg), use packQty = the delivered weight, packUnit = "kg", packPrice = the line total.\n'
+  +'- qty: how many units were delivered. lineTotal: the line total excluding VAT.\n'
+  +'- isFood: false for cleaning products, chemicals, packaging, disposables and other non-food items.\n'
+  +'- matchId: the id from the list below for the SAME product (a different pack size of the same product still matches), or null. Never invent an id.\n'
+  +'- name: a short kitchen-friendly ingredient name, e.g. "Onions, brown" or "Double cream". category: one of '+CATEGORIES.map(c=>'"'+c+'"').join(', ')+'.\n'
+  +'- confidence: "low" if any number on the line is hard to read or you had to infer it; otherwise "high".\n'
+  +'- note: a few words if a person should check something, else null.\n\n'
+  +'Ingredients already on the kitchen list (id | name | supplier | pack):\n'+(list||'(none yet)');
+}
+const UNIT_ALIASES={kg:'kg',kgs:'kg',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',g:'g',gr:'g',gram:'g',grams:'g',gm:'g',l:'l',lt:'l',ltr:'l',litre:'l',litres:'l',liter:'l',liters:'l',ml:'ml',millilitre:'ml',each:'each',ea:'each',unit:'each',units:'each',pc:'each',pcs:'each',piece:'each',pieces:'each',x:'each'};
+function normaliseResult(r){
+  r=r&&typeof r==='object'?r:{};
+  const lines=Array.isArray(r.lines)?r.lines:[];
+  const header={supplier:String(r.supplier||'').trim(), date:/^\d{4}-\d{2}-\d{2}$/.test(r.invoiceDate||'')?r.invoiceDate:todayISO(), ref:String(r.invoiceRef||'').trim(), netTotal:num(r.netTotal)};
+  const out=lines.map((l,i)=>{
+    l=l&&typeof l==='object'?l:{};
+    const unit=UNIT_ALIASES[String(l.packUnit||'').toLowerCase().trim()]||'each';
+    const match=l.matchId&&S.ingredients.has(String(l.matchId))?String(l.matchId):null;
+    const cat=CATEGORIES.indexOf(l.category)!==-1?l.category:'Other';
+    return {i, description:String(l.description||'Line '+(i+1)), code:String(l.code||''), qty:num(l.qty),
+      packQty:num(l.packQty)!==null&&num(l.packQty)>0?num(l.packQty):1, packUnit:unit, packPrice:num(l.packPrice), lineTotal:num(l.lineTotal),
+      isFood:l.isFood!==false, matchId:match, target:match||'new', name:String(l.name||l.description||'').trim(), category:cat,
+      low:l.confidence==='low', note:l.note?String(l.note):'', include:l.isFood!==false&&num(l.packPrice)!==null};
+  });
+  return {header, lines:out};
+}
+async function readInvoice(){
+  if(!S.sample){ S.scan.status='unavailable'; renderScan(); return; }
+  const lim=await getLimits();
+  if(!lim||!lim.images){ S.scan.status='unavailable'; renderScan(); return; }
+  const max=lim.images.maxCount||5;
+  S.scan.status='reading'; S.scan.startedAt=Date.now(); S.scan.error=null; renderScan();
+  const tick=setInterval(()=>{ const el=$('#scanElapsed'); if(el&&S.scan.status==='reading') el.textContent=Math.round((Date.now()-S.scan.startedAt)/1000)+'s · this usually takes under a minute. You’ll check every line before anything changes.'; },1000);
+  try{
+    let images=[]; let skipped=0;
+    for(const f of S.scan.files){
+      if(images.length>=max){ skipped++; continue; }
+      if(f.isPdf){
+        let r;
+        try{ r=await pdfToImages(f.file, max-images.length); }catch(e){ throw {code:'pdf'}; }
+        images=images.concat(r.images); if(r.pages>r.images.length) skipped+=r.pages-r.images.length;
+      } else {
+        if(f.file.size>(lim.images.maxInputBytes||2e7)) throw {code:'image_rejected'};
+        images.push(f.file);
+      }
+    }
+    if(!images.length) throw {code:'noimages'};
+    const ctl=new AbortController(); S.scan.ctl=ctl;
+    const res=await S.sample.json(buildPrompt(), {images, signal:ctl.signal, modelTier:'default'});
+    const norm=normaliseResult(res);
+    if(!norm.lines.length) throw {code:'nolines'};
+    S.scan.result=norm; S.scan.status='review'; S.scan.skipped=skipped;
+  }catch(e){
+    const code=e&&e.code;
+    S.scan.status='idle';
+    if(code==='cancelled') S.scan.error=null;
+    else if(code==='not_granted'||code==='sampling_disabled'||code==='images_unavailable'||code==='not_declared'||code==='capability_disabled'||code==='capability_removed'){ S.scan.status='unavailable'; }
+    else if(code==='rate_limited') S.scan.error='Claude is busy for this account right now. Try again in a few minutes.';
+    else if(code==='image_rejected') S.scan.error='One of the files couldn’t be read. Try a JPEG or PNG photo under 20 MB.';
+    else if(code==='pdf') S.scan.error='That PDF couldn’t be opened. Try a photo of each page instead.';
+    else if(code==='nolines'||code==='invalid_json'||code==='empty_completion') S.scan.error='No line items could be read. Try a sharper, well-lit photo taken straight on, with the whole page in frame.';
+    else if(code==='session_expired') S.scan.error='Your Claude session has expired. Sign in again, then retry.';
+    else if(code==='refused') S.scan.error='Claude couldn’t read that file as an invoice. Check it’s the right document.';
+    else if(code==='noimages') S.scan.error='Add at least one page first.';
+    else S.scan.error='Reading the invoice failed. Check your connection and try again.';
+  }finally{ clearInterval(tick); S.scan.ctl=null; }
+  renderScan();
+}
+function reviewChange(l){
+  const newPer=ingRawPerBase({packQty:l.packQty,packUnit:l.packUnit,packPrice:l.packPrice});
+  const dim=dimOf(l.packUnit);
+  if(l.target==='new') return {html:'<span class="pill accent">New</span> <span class="num">'+perLabel(newPer,dim)+'</span>', warn:''};
+  const ing=S.ingredients.get(l.target); if(!ing) return {html:'',warn:''};
+  const oldPer=ingRawPerBase(ing); const odim=dimOf(ing.packUnit);
+  let warn='';
+  const hdr=S.scan.result.header;
+  if(odim&&dim&&odim!==dim) warn='Unit changes from '+ing.packUnit+' to '+l.packUnit+'. Check the recipes that use '+(ing.name||'this')+'.';
+  else if(ing.lastPriceAt&&hdr.date<ing.lastPriceAt) warn='This invoice is older than the price on file ('+fmtDate(ing.lastPriceAt)+'), so it will be added to the history without changing the current price.';
+  if(oldPer===null||newPer===null||odim!==dim) return {html:'<span class="num">'+perLabel(oldPer,odim)+' → '+perLabel(newPer,dim)+'</span>', warn};
+  const ch=(newPer-oldPer)/oldPer*100;
+  const pill=Math.abs(ch)<0.1?'<span class="pill none">no change</span>':'<span class="pill '+(ch>0?(ch>=10?'bad':'warn'):'good')+'">'+(ch>0?'+':'−')+pct(Math.abs(ch))+'</span>';
+  return {html:'<span class="num">'+perLabel(oldPer,dim)+' → '+perLabel(newPer,dim)+'</span> '+pill, warn};
+}
+function renderReview(){
+  const host=$('#scanArea'); const R=S.scan.result; const h=R.header;
+  const ingOpts=sortedIngredients();
+  const dupe=S.invoices.find(v=>h.ref&&(v.ref||'').toLowerCase()===h.ref.toLowerCase()&&(v.supplier||'').toLowerCase()===h.supplier.toLowerCase());
+  let html='<div class="scan"><h3>Check the lines</h3><p class="muted" style="margin-top:4px">Untick anything you don’t want costed. Match each line to an ingredient you already have, or add it as new. Nothing changes until you save.</p>'
+    +(dupe?'<div class="notice" style="margin-top:12px"><div><b>This invoice may already be imported.</b> '+esc(dupe.supplier)+' '+esc(dupe.ref)+' was saved on '+esc(fmtDate(dupe.importedAt))+'.</div></div>':'')
+    +(S.scan.skipped?'<div class="notice" style="margin-top:12px"><div>Only the first '+((scanLimits&&scanLimits.images&&scanLimits.images.maxCount)||5)+' pages were read. Scan the rest as a second invoice.</div></div>':'')
+    +'<div class="review-head">'
+      +'<label class="field"><span>Supplier</span><input class="input" id="rv-supplier" value="'+esc(h.supplier)+'"></label>'
+      +'<label class="field"><span>Invoice date</span><input class="input" id="rv-date" type="date" value="'+esc(h.date)+'"></label>'
+      +'<label class="field"><span>Invoice no.</span><input class="input" id="rv-ref" value="'+esc(h.ref)+'"></label>'
+    +'</div>'
+    +'<div class="check-total" id="rv-check"></div>'
+    +'<div class="rlines">';
+  R.lines.forEach((l,idx)=>{
+    const ch=reviewChange(l);
+    html+='<div class="rline'+(l.include?'':' off')+(l.low?' low':'')+'" data-rl="'+idx+'">'
+      +'<input type="checkbox" data-rv="include" data-idx="'+idx+'"'+(l.include?' checked':'')+' aria-label="Include this line">'
+      +'<div style="min-width:0">'
+        +'<div class="rl-top"><span class="rl-desc">'+esc(l.description)+(l.code?'<span class="rl-code">'+esc(l.code)+'</span>':'')+'</span><span class="rl-total">'+(l.qty!==null?esc(fmtQty(l.qty))+' × ':'')+(l.lineTotal!==null?money(l.lineTotal):'')+'</span></div>'
+        +(l.isFood?'':'<div class="rl-warn">Looks like a non-food item.</div>')
+        +(l.low||l.note?'<div class="rl-warn">'+(l.low?'Hard to read, check the numbers. ':'')+esc(l.note)+'</div>':'')
+        +'<div class="rl-fields">'
+          +'<label class="field match"><span>Ingredient</span><select class="select" data-rv="target" data-idx="'+idx+'"><option value="new"'+(l.target==='new'?' selected':'')+'>+ New ingredient</option>'+ingOpts.map(i=>'<option value="'+esc(i._id)+'"'+(i._id===l.target?' selected':'')+'>'+esc(i.name||'Unnamed')+(i.supplier?' ('+esc(i.supplier)+')':'')+'</option>').join('')+'</select></label>'
+          +'<label class="field"><span>Pack</span><input class="input num" data-rv="packQty" data-idx="'+idx+'" inputmode="decimal" value="'+esc(fmtQty(l.packQty))+'"></label>'
+          +'<label class="field"><span>Unit</span><select class="select" data-rv="packUnit" data-idx="'+idx+'">'+unitOptions(l.packUnit)+'</select></label>'
+          +'<label class="field"><span>Pack price</span><span class="prefix-input"><span class="pre">£</span><input class="input num" data-rv="packPrice" data-idx="'+idx+'" inputmode="decimal" value="'+esc(l.packPrice===null?'':String(l.packPrice))+'"></span></label>'
+        +'</div>'
+        +(l.target==='new'?'<div class="rl-new"><label class="field"><span>New ingredient name</span><input class="input" data-rv="name" data-idx="'+idx+'" value="'+esc(l.name)+'"></label><label class="field"><span>Category</span><select class="select" data-rv="category" data-idx="'+idx+'">'+CATEGORIES.map(c=>'<option'+(c===l.category?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div>':'')
+        +'<div class="rl-change" data-ch="'+idx+'">'+ch.html+'</div>'
+        +'<div class="rl-warn" data-chw="'+idx+'">'+esc(ch.warn)+'</div>'
+      +'</div></div>';
+  });
+  html+='</div><div class="apply-bar"><button class="btn" data-act="scan-discard">Discard</button><button class="btn btn-primary" data-act="scan-apply" id="rv-apply"></button></div></div>';
+  host.innerHTML=html;
+  reviewTotals();
+}
+function reviewTotals(){
+  const R=S.scan.result; if(!R) return;
+  const inc=R.lines.filter(l=>l.include);
+  const sum=inc.reduce((a,l)=>a+(l.lineTotal!==null?l.lineTotal:(l.packPrice||0)*(l.qty||1)),0);
+  const el=$('#rv-check');
+  if(el) el.innerHTML=inc.length+' of '+R.lines.length+' lines selected · selected lines total <span class="num">'+money(sum)+'</span>'+(R.header.netTotal!==null?' · invoice net total <span class="num">'+money(R.header.netTotal)+'</span>':'');
+  const btn=$('#rv-apply');
+  if(btn){ btn.textContent='Save '+inc.length+' price'+(inc.length===1?'':'s'); btn.disabled=!inc.length||!writable(); }
+}
+async function applyInvoice(){
+  if(!writable()) return;
+  const R=S.scan.result; const h=R.header;
+  h.supplier=($('#rv-supplier').value||'').trim(); h.date=$('#rv-date').value||todayISO(); h.ref=($('#rv-ref').value||'').trim();
+  const inc=R.lines.filter(l=>l.include);
+  for(const l of inc){
+    if(l.packPrice===null||l.packPrice<0||!(l.packQty>0)){ toast('“'+l.description+'” needs a pack size and price, or untick it.','bad'); return; }
+    if(l.target==='new'&&!l.name.trim()){ toast('Give “'+l.description+'” an ingredient name.','bad'); return; }
+  }
+  // merge duplicates targeting same existing ingredient: keep the last
+  const btn=$('#rv-apply'); if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
+  const invId=newId('v_');
+  const record=[]; let updated=0, added=0, historyOnly=0;
+  try{
+    for(const l of inc){
+      const entry={at:h.date, packPrice:l.packPrice, packQty:l.packQty, packUnit:l.packUnit, supplier:h.supplier, ref:h.ref||null, source:'invoice', invoiceId:invId};
+      let ingId, prevPer=null;
+      if(l.target!=='new'&&S.ingredients.has(l.target)){
+        ingId=l.target;
+        const ing=S.ingredients.get(ingId);
+        prevPer=ingRawPerBase(ing);
+        const hist=(ing.history?clone(ing.history):[]).filter(x=>x.invoiceId!==invId);
+        hist.push(entry); hist.sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+        const isCurrent=!ing.lastPriceAt||h.date>=ing.lastPriceAt;
+        const upd={history:hist.slice(0,20), updatedAt:nowISO(), updatedBy:S.me||null};
+        if(isCurrent){ Object.assign(upd,{packQty:l.packQty, packUnit:l.packUnit, packPrice:l.packPrice, supplier:h.supplier||ing.supplier||'', lastPriceAt:h.date, lastInvoiceRef:h.ref||null}); if(l.code&&!ing.code) upd.code=l.code; updated++; }
+        else historyOnly++;
+        await S.db.collection('ingredients').doc(ingId).update(upd);
+      } else {
+        ingId=newId('i_');
+        await S.db.collection('ingredients').doc(ingId).set({
+          name:l.name.trim(), category:l.category, supplier:h.supplier, code:l.code||'', packQty:l.packQty, packUnit:l.packUnit, packPrice:l.packPrice,
+          yieldPct:null, eachWeightG:null, notes:'', history:[entry], lastPriceAt:h.date, lastInvoiceRef:h.ref||null,
+          createdAt:nowISO(), updatedAt:nowISO(), updatedBy:S.me||null
+        });
+        added++;
+      }
+      record.push({description:l.description, code:l.code||'', ingredientId:ingId, packQty:l.packQty, packUnit:l.packUnit, packPrice:l.packPrice, lineTotal:l.lineTotal, qty:l.qty, prevPer, newPer:ingRawPerBase(l)});
+    }
+    await S.db.collection('invoices').doc(invId).set({supplier:h.supplier, date:h.date, ref:h.ref, netTotal:h.netTotal, lines:record, importedAt:nowISO(), importedBy:S.me||null});
+    if(S.canWrite===null) S.canWrite=true;
+    S.scan.files.forEach(f=>{ if(f.url) URL.revokeObjectURL(f.url); });
+    S.scan={files:[],status:'done',result:null,ctl:null,error:null,startedAt:0,summary:{updated,added,historyOnly}};
+    renderScan(); window.scrollTo(0,0);
+  }catch(err){
+    writeError(err);
+    if(record.length){ toast('Saved '+record.length+' of '+inc.length+' lines before an error. Untick the saved lines and try again.','bad'); }
+    reviewTotals();
+  }
+}
+function renderInvoiceList(){
+  const host=$('#invoiceList');
+  if(S.dbState==='absent'){ host.innerHTML=''; return; }
+  if(!S.ready.inv){ host.innerHTML='<div class="loading">Loading invoices…</div>'; return; }
+  $('#invCount').textContent=S.invoices.length?S.invoices.length+' saved':'';
+  if(!S.invoices.length){ host.innerHTML='<div class="inv-list"><div class="lines-empty">No invoices imported yet. Each one you scan is kept here with the prices it set.</div></div>'; return; }
+  const ids=S.invoices.map(v=>v.importedBy); ensureNames(ids);
+  const open=new Set($$('#invoiceList details[open]').map(d=>d.dataset.id));
+  host.innerHTML='<div class="inv-list">'+S.invoices.map(v=>{
+    const lines=v.lines||[];
+    return '<details class="inv" data-id="'+esc(v._id)+'"'+(open.has(v._id)?' open':'')+'><summary><span class="d">'+esc(fmtDate(v.date))+'</span><span class="s">'+esc(v.supplier||'Unknown supplier')+(v.ref?' · '+esc(v.ref):'')+'<small>'+lines.length+' line'+(lines.length===1?'':'s')+' · imported '+esc(fmtDate(v.importedAt))+(v.importedBy?' by '+esc(who(v.importedBy)):'')+'</small></span><span class="t">'+(v.netTotal!==null&&v.netTotal!==undefined?money(v.netTotal):'')+'</span></summary>'
+      +'<div class="inv-lines"><table><thead><tr><th>Line</th><th>Ingredient</th><th class="n">Pack</th><th class="n">Price</th><th class="n">Was</th><th class="n">Now</th></tr></thead><tbody>'
+      +lines.map(l=>{ const ing=S.ingredients.get(l.ingredientId); const dim=dimOf(l.packUnit); return '<tr><td>'+esc(l.description)+'</td><td>'+(ing?esc(ing.name):'<span class="muted">deleted</span>')+'</td><td class="n">'+esc(fmtQty(l.packQty)+' '+l.packUnit)+'</td><td class="n">'+money(l.packPrice)+'</td><td class="n">'+(l.prevPer===null||l.prevPer===undefined?'—':perLabel(l.prevPer,dim))+'</td><td class="n">'+perLabel(l.newPer,dim)+'</td></tr>'; }).join('')
+      +'</tbody></table></div></details>';
+  }).join('')+'</div>';
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  const host=$('#settingsArea');
+  if($('#st-target')&&host.dataset.rendered==='1'){ return; }
+  const st=S.settings; const ro=!writable()?' disabled':'';
+  host.dataset.rendered='1';
+  host.innerHTML='<div class="settings">'
+    +'<div class="card"><h3>Pricing targets</h3>'
+      +'<div class="grid2">'
+        +'<label class="field"><span>Target GP</span><span class="suffix-input"><input class="input num" id="st-target" inputmode="decimal" value="'+esc(fmtQty(st.targetGP))+'"'+ro+'><span class="suf">%</span></span><span class="hint">Gross profit on the price ex VAT.</span></label>'
+        +'<label class="field"><span>VAT on menu prices</span><span class="suffix-input"><input class="input num" id="st-vat" inputmode="decimal" value="'+esc(fmtQty(st.vatRate))+'"'+ro+'><span class="suf">%</span></span><span class="hint">Menu prices are entered inc VAT.</span></label>'
+        +'<label class="field"><span>Round prices up to</span><select class="select" id="st-step"'+ro+'>'+STEPS.map(s=>'<option value="'+s+'"'+(Math.abs(s-num(st.roundStep))<1e-9?' selected':'')+'>'+money(s)+'</option>').join('')+'</select></label>'
+        +'<label class="field"><span>Default extras allowance</span><span class="suffix-input"><input class="input num" id="st-extras" inputmode="decimal" value="'+esc(fmtQty(st.extrasPct))+'"'+ro+'><span class="suf">%</span></span><span class="hint">Covers oil, seasoning and garnish you don’t weigh.</span></label>'
+      +'</div>'
+      +'<label class="field"><span>Kitchen name</span><input class="input" id="st-name" value="'+esc(st.kitchenName||'')+'"'+ro+'></label>'
+      +'<div class="save-actions">'+(writable()?'<button class="btn btn-primary" data-act="settings-save">Save settings</button>':'<span class="muted">View only</span>')+'</div>'
+    +'</div>'
+    +'<div class="card"><h3>Export</h3><p>Download a spreadsheet of every dish’s costing, or your full ingredient price list.</p>'
+      +'<div class="save-actions"><button class="btn" data-act="export-dishes">Dish costings (CSV)</button><button class="btn" data-act="export-ings">Ingredient prices (CSV)</button></div>'
+      +'<h3 style="margin-top:8px">Who can use this</h3>'
+      +'<ul><li>Anyone with a manager login for the Roots manager app can open Dish Costing, build dishes and change prices.</li><li>Supplier invoices emailed to Roots are read every hour and update ingredient prices automatically.</li><li>Prices are shared live. When a price changes, every open copy recosts within about 20 seconds.</li></ul>'
+    +'</div>'
+    +'</div>';
+}
+async function saveSettings(){
+  if(!writable()) return;
+  const t=num($('#st-target').value), v=num($('#st-vat').value), e=num($('#st-extras').value), step=num($('#st-step').value);
+  if(t===null||t<0||t>95){ toast('Target GP must be between 0 and 95%.','bad'); return; }
+  if(v===null||v<0||v>50){ toast('Enter a VAT rate between 0 and 50%.','bad'); return; }
+  if(e===null||e<0||e>50){ toast('Extras allowance must be between 0 and 50%.','bad'); return; }
+  const doc={targetGP:t, vatRate:v, extrasPct:e, roundStep:step||0.5, kitchenName:($('#st-name').value||'').trim()||DEFAULTS.kitchenName, updatedAt:nowISO(), updatedBy:S.me||null};
+  try{ await S.db.doc('settings/main').set(doc); if(S.canWrite===null) S.canWrite=true; toast('Settings saved'); }
+  catch(err){ writeError(err); }
+}
+function csvCell(v){ const s=v===null||v===undefined?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+function toCSV(rows){ return rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); }
+async function exportFile(kind){
+  if(!S.downloads){ toast('Downloads aren’t available in this view.','bad'); return; }
+  let rows, name;
+  const r2=v=>v===null||v===undefined||!isFinite(v)?'':(Math.round(v*100)/100).toFixed(2);
+  if(kind==='dishes'){
+    rows=[['Name','Type','Section','Portions / batch','Cost per portion (£)','Target GP %','Price for target inc VAT (£)','Menu price inc VAT (£)','GP at menu price %','Food cost %','Profit per portion ex VAT (£)']];
+    [...S.dishes.values()].sort((a,b)=>(a.kind||'').localeCompare(b.kind||'')||(a.name||'').localeCompare(b.name||'')).forEach(d=>{
+      if(d.kind==='prep'){ const p=prepSummary(d); rows.push([d.name,'Prep recipe',d.section,num(d.yieldQty)?fmtQty(d.yieldQty)+' '+d.yieldUnit:'',p.per===null?'':r2(p.dim==='count'?p.per:p.per*1000)+(p.dim==='mass'?' per kg':p.dim==='vol'?' per l':' each'),'','','','','','']); return; }
+      const s=dishSummary(d);
+      rows.push([d.name,'Dish',d.section,fmtQty(s.c.portions),r2(s.c.perPortion),fmtQty(s.target),r2(s.sug.rounded),s.menu?r2(s.menu):'',s.at?s.at.gp.toFixed(1):'',s.at?s.at.costPct.toFixed(1):'',s.at?r2(s.at.profit):'']);
+    });
+    name='dish-costings-'+todayISO()+'.csv';
+  } else {
+    rows=[['Name','Category','Supplier','Code','Pack size','Pack unit','Pack price ex VAT (£)','Yield %','Usable cost','Per','Last price date','Last invoice']];
+    sortedIngredients().forEach(i=>{ const per=ingPerBase(i), dim=dimOf(i.packUnit);
+      rows.push([i.name,i.category,i.supplier,i.code,fmtQty(i.packQty),i.packUnit,r2(num(i.packPrice)),fmtQty(i.yieldPct)||'100',per===null?'':(dim==='count'?per:per*1000).toFixed(4),dim==='mass'?'kg':dim==='vol'?'l':'each',i.lastPriceAt||'',i.lastInvoiceRef||'']); });
+    name='ingredient-prices-'+todayISO()+'.csv';
+  }
+  try{ await S.downloads.save({filename:name, data:toCSV(rows)}); toast('Saved '+name); }
+  catch(e){ if(e&&e.code==='declined') return; toast('The file couldn’t be saved here.','bad'); }
+}
+
+/* ---------- wake lock ---------- */
+async function requestWake(){ try{ if(navigator.wakeLock&&!S.wake){ S.wake=await navigator.wakeLock.request('screen'); S.wake.addEventListener('release',()=>{S.wake=null;}); } }catch(e){ S.wake=null; } }
+function releaseWake(){ try{ if(S.wake) S.wake.release(); }catch(e){} S.wake=null; }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&S.editor) requestWake(); });
+
+/* ---------- events ---------- */
+document.addEventListener('mousedown',ev=>{ if(ev.target.closest('.combo-list')) ev.preventDefault(); });
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-act]'); if(!el) return;
+  const act=el.dataset.act;
+  if(el.tagName==='LABEL') return;
+  switch(act){
+    case 'tab': ev.preventDefault(); setTab(el.dataset.tab); break;
+    case 'new-dish': setTab('dishes'); openDish(null,'dish'); break;
+    case 'new-prep': setTab('dishes'); openDish(null,'prep'); break;
+    case 'open-dish': openDish(el.dataset.id); break;
+    case 'close-editor': closeEditor(false); break;
+    case 'close-discard': closeEditor(true); break;
+    case 'save-dish': saveDish(); break;
+    case 'delete-dish': S.editor.confirmDelete=true; updateSaveBar(); break;
+    case 'cancel-delete': S.editor.confirmDelete=false; updateSaveBar(); break;
+    case 'confirm-delete': deleteDish(); break;
+    case 'kind': { const k=el.dataset.val; const d=S.editor.draft; if(d.kind!==k){ d.kind=k; d.section=k==='prep'?'Sauce':'Main'; markDirty(); renderEditor(); updateSaveBar(); } break; }
+    case 'add-line': { const l=mkLine(); const prev=S.editor.draft.lines[S.editor.draft.lines.length-1]; if(prev&&prev.unit) l.unit=prev.unit==='each'?'g':prev.unit; S.editor.draft.lines.push(l); renderLines(); recalcEditor(); markDirty(); const i=$('.ing-input[data-key="'+l.key+'"]'); if(i) i.focus(); break; }
+    case 'del-line': { const k=el.dataset.key; S.editor.draft.lines=S.editor.draft.lines.filter(l=>l.key!==k); renderLines(); recalcEditor(); markDirty(); break; }
+    case 'combo-pick': { const it=S.combo&&S.combo.items[Number(el.dataset.i)]; if(it) pickRef(el.dataset.key,it.ref); break; }
+    case 'combo-new': { const key=el.dataset.key; const q=(S.combo&&S.combo.q)||''; closeCombo(); openIngredient(null,{name:q,onSaved:id=>{ if(S.editor) pickRef(key,id); }}); break; }
+    case 'fix-price': { const ref=el.dataset.ref; openIngredient(ref,{}); break; }
+    case 'keep-price': S.editor.draft.resetPriced=true; markDirty(); recalcEditor(); toast('Save the dish to keep this price.'); break;
+    case 'load-remote': { const id=S.editor.id; S.editor.dirty=false; openDish(id); break; }
+    case 'add-ingredient': openIngredient(null,{}); break;
+    case 'open-ing': openIngredient(el.dataset.id,{}); break;
+    case 'sheet-close': closeSheet(); break;
+    case 'sheet-save': saveIngredient(); break;
+    case 'sheet-delete': S.sheet.confirmDelete=true; renderSheetFoot(); break;
+    case 'sheet-delete-cancel': S.sheet.confirmDelete=false; renderSheetFoot(); break;
+    case 'sheet-delete-confirm': deleteIngredient(); break;
+    case 'dish-filter': S.filters.dishSec=el.dataset.val; renderDishList(); break;
+    case 'scan-read': readInvoice(); break;
+    case 'scan-stop': if(S.scan.ctl) S.scan.ctl.abort(); break;
+    case 'scan-clear': clearScan(); break;
+    case 'scan-again': clearScan(); break;
+    case 'scan-remove': { const i=Number(el.dataset.i); const f=S.scan.files[i]; if(f&&f.url) URL.revokeObjectURL(f.url); S.scan.files.splice(i,1); renderScan(); break; }
+    case 'scan-discard': S.scan.result=null; S.scan.status='idle'; renderScan(); break;
+    case 'scan-apply': applyInvoice(); break;
+    case 'perm-manage': (async()=>{ try{ const p=await window.claude.use('permissions'); if(p) await p.manage(); scanLimits=null; S.scan.status='idle'; renderScan(); }catch(e){ toast('Open the artifact’s Permissions menu to allow Claude.','bad'); } })(); break;
+    case 'settings-save': saveSettings(); break;
+    case 'export-dishes': exportFile('dishes'); break;
+    case 'export-ings': exportFile('ings'); break;
+  }
+});
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='dishSearch'){ S.filters.dishQ=t.value; renderDishList(); return; }
+  if(t.id==='ingSearch'){ S.filters.ingQ=t.value; renderIngList(); return; }
+  if(t.closest&&t.closest('#sheetPanel')){ sheetPreview(); return; }
+  if(t.dataset&&t.dataset.rv){ reviewInput(t); return; }
+  if(!S.editor) return;
+  const d=S.editor.draft;
+  if(t.id==='ed-name'){ d.name=t.value; markDirty(); return; }
+  if(t.id==='ed-notes'){ d.notes=t.value; markDirty(); return; }
+  const map={'ed-portions':'portions','ed-yieldQty':'yieldQty','ed-menu':'menuPrice','ed-target':'targetGP','ed-extras':'extrasPct'};
+  if(map[t.id]){ d[map[t.id]]=t.value; markDirty(); recalcEditor(); return; }
+  if(t.classList.contains('ing-input')){ const l=d.lines.find(x=>x.key===t.dataset.key); if(l){ l.text=t.value; const r=resolveRef(l.ref,ctx()); if(!r||r.name!==t.value) l.ref=null; } markDirty(); openCombo(t.dataset.key); recalcEditor(); return; }
+  if(t.classList.contains('qty')){ const l=d.lines.find(x=>x.key===t.dataset.key); if(l) l.qty=t.value; markDirty(); recalcEditor(); return; }
+});
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id==='ingCat'){ S.filters.ingCat=t.value; renderIngList(); return; }
+  if(t.id==='ingSort'){ S.filters.ingSort=t.value; renderIngList(); return; }
+  if(t.id==='scanFiles'){ addScanFiles(t.files); t.value=''; return; }
+  if(t.dataset&&t.dataset.rv){ reviewInput(t); return; }
+  if(!S.editor) return;
+  const d=S.editor.draft;
+  if(t.id==='ed-section'){ d.section=t.value; markDirty(); return; }
+  if(t.id==='ed-yieldUnit'){ d.yieldUnit=t.value; markDirty(); recalcEditor(); return; }
+  if(t.classList.contains('unit')){ const l=d.lines.find(x=>x.key===t.dataset.key); if(l) l.unit=t.value; markDirty(); recalcEditor(); return; }
+});
+function reviewInput(t){
+  const R=S.scan.result; if(!R) return;
+  const l=R.lines[Number(t.dataset.idx)]; if(!l) return;
+  const f=t.dataset.rv;
+  if(f==='include'){ l.include=t.checked; const card=t.closest('.rline'); if(card) card.classList.toggle('off',!l.include); reviewTotals(); return; }
+  if(f==='target'){ l.target=t.value; renderReview(); return; }
+  if(f==='packQty'){ l.packQty=num(t.value); }
+  else if(f==='packPrice'){ l.packPrice=num(t.value); }
+  else if(f==='packUnit'){ l.packUnit=t.value; }
+  else if(f==='name'){ l.name=t.value; return; }
+  else if(f==='category'){ l.category=t.value; return; }
+  const ch=reviewChange(l);
+  const c=$('[data-ch="'+t.dataset.idx+'"]'); if(c) c.innerHTML=ch.html;
+  const w=$('[data-chw="'+t.dataset.idx+'"]'); if(w) w.textContent=ch.warn;
+  reviewTotals();
+}
+document.addEventListener('focusin',ev=>{ const t=ev.target; if(t.classList&&t.classList.contains('ing-input')) openCombo(t.dataset.key); });
+document.addEventListener('focusout',ev=>{
+  const t=ev.target;
+  if(t.classList&&t.classList.contains('ing-input')){
+    const key=t.dataset.key;
+    setTimeout(()=>{
+      if(S.combo&&S.combo.key===key&&document.activeElement!==t) closeCombo();
+      if(!S.editor) return;
+      const l=S.editor.draft.lines.find(x=>x.key===key);
+      if(l&&!l.ref&&l.text.trim()){
+        const exact=[...S.ingredients.values()].find(i=>(i.name||'').trim().toLowerCase()===l.text.trim().toLowerCase());
+        if(exact) pickRef(key,exact._id); else recalcEditor();
+      }
+    },120);
+  }
+});
+document.addEventListener('keydown',ev=>{
+  const t=ev.target;
+  if(ev.key==='Escape'){ if(S.combo){ closeCombo(); return; } if(!$('#sheet').hidden){ closeSheet(); return; } }
+  if(t.classList&&t.classList.contains('ing-input')&&S.combo&&S.combo.key===t.dataset.key){
+    const n=S.combo.items.length;
+    if(ev.key==='ArrowDown'&&n){ ev.preventDefault(); S.combo.idx=(S.combo.idx+1)%n; comboHighlight(); }
+    else if(ev.key==='ArrowUp'&&n){ ev.preventDefault(); S.combo.idx=(S.combo.idx-1+n)%n; comboHighlight(); }
+    else if(ev.key==='Enter'){ ev.preventDefault(); const it=S.combo.items[S.combo.idx]; if(it) pickRef(t.dataset.key,it.ref); }
+  }
+  if(ev.key==='Enter'&&t.classList&&t.classList.contains('qty')){ ev.preventDefault(); const lines=S.editor.draft.lines; const i=lines.findIndex(l=>l.key===t.dataset.key); if(i===lines.length-1){ const b=$('[data-act="add-line"]'); if(b) b.click(); } else { const nx=$('.ing-input[data-key="'+lines[i+1].key+'"]'); if(nx) nx.focus(); } }
+  if((ev.metaKey||ev.ctrlKey)&&ev.key==='s'&&S.editor){ ev.preventDefault(); saveDish(); }
+});
+$('#sheet').addEventListener('click',ev=>{ if(ev.target.id==='sheet') closeSheet(); });
+// drag & drop and paste for invoices
+document.addEventListener('dragover',ev=>{ const z=ev.target.closest&&ev.target.closest('#dropZone'); if(z){ ev.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave',ev=>{ const z=ev.target.closest&&ev.target.closest('#dropZone'); if(z) z.classList.remove('over'); });
+document.addEventListener('drop',ev=>{ const z=ev.target.closest&&ev.target.closest('#dropZone'); if(z){ ev.preventDefault(); z.classList.remove('over'); addScanFiles(ev.dataTransfer.files); } });
+document.addEventListener('paste',ev=>{ if(S.tab!=='invoices'||S.scan.status!=='idle') return; const files=Array.from((ev.clipboardData&&ev.clipboardData.files)||[]); if(files.length){ ev.preventDefault(); addScanFiles(files); } });
+window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(TABS.indexOf(h)!==-1&&h!==S.tab) setTab(h,true); });
+window.addEventListener('beforeunload',ev=>{ if(S.editor&&S.editor.dirty){ ev.preventDefault(); ev.returnValue=''; } });
+
+/* ---------- data ---------- */
+function onDbError(e){ if(e&&(e.code==='revoked'||e.code==='unavailable')){ S.dbState='error'; renderBanner(); } }
+function subscribe(db){
+  db.collection('ingredients').limit(1000).onSnapshot(snap=>{
+    S.ingredients=new Map(snap.docs.map(d=>[d.id,Object.assign({},d.data(),{_id:d.id})])); S.ready.ing=true; onData();
+  },onDbError);
+  db.collection('dishes').limit(1000).onSnapshot(snap=>{
+    const prev=S.dishes;
+    S.dishes=new Map(snap.docs.map(d=>[d.id,Object.assign({},d.data(),{_id:d.id})])); S.ready.dish=true;
+    if(S.editor&&S.editor.id){
+      const cur=S.dishes.get(S.editor.id);
+      if(cur&&cur.updatedAt&&cur.updatedAt!==S.editor.base&&!S.editor.saving){
+        if(cur.updatedBy&&cur.updatedBy===S.me){ S.editor.base=cur.updatedAt; }
+        else if(!S.editor.dirty){ const id=S.editor.id; openDish(id); return; }
+        else { S.editor.remote=who(cur.updatedBy)==='a chef'?'Someone':who(cur.updatedBy); }
+      }
+    }
+    onData();
+  },onDbError);
+  db.collection('invoices').orderBy('importedAt','desc').limit(200).onSnapshot(snap=>{
+    S.invoices=snap.docs.map(d=>Object.assign({},d.data(),{_id:d.id})); S.ready.inv=true; onData();
+  },onDbError);
+  db.doc('settings/main').onSnapshot(snap=>{
+    S.settingsExists=snap.exists; S.settings=Object.assign({},DEFAULTS,snap.exists?snap.data():{}); S.ready.set=true;
+    const host=$('#settingsArea'); if(host&&!(document.activeElement&&host.contains(document.activeElement))) host.dataset.rendered='0';
+    onData();
+  },onDbError);
+}
+function onData(){ renderVisible(); renderPriceMoves(); if(S.editor) updateSaveBar(); }
+
+
+/* ---------- price changes (last 14 days) ---------- */
+function priceMoves(){
+  const out=[];
+  for(const ing of S.ingredients.values()){
+    const h=ing.history||[]; if(h.length<2) continue;
+    const d=daysSince(h[0].at); if(d===null||d>14) continue;
+    const a=ingRawPerBase(h[0]); if(a===null) continue;
+    let prev=null;
+    for(let i=1;i<h.length;i++){ if(dimOf(h[i].packUnit)!==dimOf(h[0].packUnit)) break; const b=ingRawPerBase(h[i]); if(b===null) continue; if(Math.abs(b-a)/b>0.004){ const dd=daysSince(h[i-1].at); if(dd!==null&&dd<=14) prev={per:b,price:num(h[i].packPrice),since:h[i-1].at}; break; } }
+    if(!prev) continue;
+    out.push({ing, pct:(a-prev.per)/prev.per*100, was:prev.price, now:num(h[0].packPrice), since:prev.since, used:usedIn(ing._id)});
+  }
+  return out.sort((x,y)=>y.pct-x.pct);
+}
+function renderPriceMoves(){
+  const host=$('#priceMoves'); if(!host) return;
+  if(!S.ready.ing||S.editor){ host.innerHTML=''; return; }
+  const m=priceMoves(); if(!m.length){ host.innerHTML=''; return; }
+  const up=m.filter(x=>x.pct>0), down=m.filter(x=>x.pct<0), hit=new Set(); up.forEach(x=>x.used.forEach(d=>hit.add(d._id)));
+  const open=host.querySelector('details')&&host.querySelector('details').open;
+  host.innerHTML='<details class="moves"'+(open?' open':'')+'><summary><span><b>Price changes, last 14 days</b></span><span><span class="up">'+up.length+' up</span> · <span class="down">'+down.length+' down</span></span>'+(hit.size?'<span class="muted">'+hit.size+' costed dish'+(hit.size===1?'':'es')+' affected by rises</span>':'')+'<span class="more">Show</span></summary>'
+    +'<table><thead><tr><th>Ingredient</th><th class="n">Was</th><th class="n">Now</th><th class="n">Since</th><th class="n">Change</th></tr></thead><tbody>'
+    +m.map(x=>'<tr><td>'+esc(x.ing.name)+(x.used.length?'<div class="used">Used in '+esc(x.used.slice(0,4).map(d=>d.name).join(', '))+(x.used.length>4?' +'+(x.used.length-4)+' more':'')+'</div>':'')+'</td><td class="n">'+money(x.was)+'</td><td class="n">'+money(x.now)+'</td><td class="n">'+esc(fmtDate(x.since))+'</td><td class="n '+(x.pct>0?'up':'down')+'">'+(x.pct>0?'+':'')+x.pct.toFixed(1)+'%</td></tr>').join('')
+    +'</tbody></table></details>';
+}
+/* ---------- boot ---------- */
+function use(name){ try{ return (window.claude&&window.claude.use)?window.claude.use(name).catch(()=>null):Promise.resolve(null); }catch(e){ return Promise.resolve(null); } }
+function start(hot){
+  hot=hot||{};
+  const h=location.hash.slice(1);
+  const t=TABS.indexOf(h)!==-1?h:(hot.tab||lsGet('roots.costing.tab')||'dishes');
+  setTab(TABS.indexOf(t)!==-1?t:'dishes', true);
+  renderBanner();
+  use('db').then(db=>{
+    if(!db){ S.dbState='absent'; renderBanner(); renderVisible(); return; }
+    S.db=db; S.dbState='live'; renderBanner(); subscribe(db);
+    if(hot.editor&&hot.editor.draft){
+      setTab('dishes',true);
+      S.editor={id:hot.editor.id||null, draft:hot.editor.draft, dirty:!!hot.editor.dirty, base:hot.editor.base||'', remote:false};
+      $('#dishListView').hidden=true; $('#dishEditor').hidden=false; renderEditor(); updateSaveBar();
+    }
+  });
+  use('user').then(async u=>{
+    S.user=u; if(!u) return;
+    try{ S.me=await u.id(); }catch(e){}
+    try{ const c=await u.can('data.write'); if(c===false) S.canWrite=false; else if(c===true) S.canWrite=true; }catch(e){}
+    renderBanner(); renderVisible(); updateSaveBar();
+  });
+  use('sample').then(s=>{ S.sample=s; if(!s){ S.scan.status=S.scan.status==='idle'?'unavailable':S.scan.status; if(S.tab==='invoices') renderScan(); return; } getLimits().then(()=>{ if(S.tab==='invoices'&&S.scan.status==='idle') renderScan(); }); });
+  use('downloads').then(d=>{ S.downloads=d; });
+  renderScan();
+  try{ if(window.claude&&window.claude.hot&&window.claude.hot.snapshot) window.claude.hot.snapshot(()=>({tab:S.tab, editor:S.editor?{id:S.editor.id,draft:S.editor.draft,dirty:S.editor.dirty,base:S.editor.base}:null})); }catch(e){}
+}
+try{
+  if(window.claude&&window.claude.hot&&window.claude.hot.ready) window.claude.hot.ready(start);
+  else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+}catch(e){ start({}); }
+})();
+</script>
+
+</body>
+</html>

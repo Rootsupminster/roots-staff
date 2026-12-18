@@ -380,6 +380,9 @@ function clockHtml(c,r,mine){
 }
 function ampm(t){const q=String(t||'').split(':').map(Number);const h=((q[0]+11)%12)+1;return h+(q[1]?':'+pad(q[1]):'')+(q[0]<12?'am':'pm');}
 function extLine(){const x=S.ext;if(!x)return '';
+  if(x.auto){if(x.status==='pending')return '<div class="extst wait">⏰ Your rota finished at <b>'+esc(ampm(x.rota_end))+'</b>. A manager has been told you’re still clocked in.</div>';
+    if(x.status==='approved')return '<div class="extst ok">✓ Staying late approved'+(x.by?' by '+esc(String(x.by).split(' ')[0]):'')+'.</div>';
+    return '<div class="extst no">✗ Staying late wasn’t approved – please clock out now. You’re paid to '+esc(ampm(x.rota_end))+'.</div>';}
   if(x.status==='pending')return '<div class="extst wait">⏳ You asked to stay until <b>'+esc(ampm(x.new_end))+'</b> – waiting for a manager.</div>';
   if(x.status==='approved')return '<div class="extst ok">✓ Staying until <b>'+esc(ampm(x.new_end))+'</b> approved'+(x.by?' by '+esc(String(x.by).split(' ')[0]):'')+'.</div>';
   return '<div class="extst no">✗ Staying until '+esc(ampm(x.new_end))+' wasn’t approved'+(x.by&&x.by!=='Replaced by a new request'?' ('+esc(String(x.by).split(' ')[0])+')':'')+'. Please finish at your rota time.</div>';}

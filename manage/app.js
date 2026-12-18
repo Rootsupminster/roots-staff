@@ -102,7 +102,7 @@ function entryCalc(e){
     if(outT&&s2>se){var needOk=C.capAtShiftEnd||(C.otNeedsApproval&&e.date>=(C.otFrom||''));
       if(e.otOk)ot='manager';
       else{var ax=extFor(e.staffId,e.date);
-        if(ax){ot='approved';var lim=dtOf(e.date,ax.new_end);if(lim<=ss)lim=new Date(lim.getTime()+864e5);if(s2>lim)s2=lim;}
+        if(ax){ot='approved';if(ax.new_end){var lim=dtOf(e.date,ax.new_end);if(lim<=ss)lim=new Date(lim.getTime()+864e5);if(s2>lim)s2=lim;}}
         else if(needOk){ot='unpaid';s2=se;}}}}
   // Clock-in: nearest o'clock or half past (3:55 -> 4:00, 4:08 -> 4:00, 4:20 -> 4:30).
   // Clock-out never rounds up: 0-14 min past the hour/half hour goes back down (4:08 -> 4:00), otherwise the actual time (3:45 stays 3:45).
@@ -984,12 +984,15 @@ setInterval(function(){if(!document.hidden)loadHol();},60000);
 /* ---------- stay-later requests + phone alerts ---------- */
 var EXT=[],extLoaded=false,alertInfo=null,extOpenId=(function(){try{return new URLSearchParams(location.search).get('ext');}catch(_){return null;}})();
 var VAPID_FALLBACK='BBuXuKzfJwwsLkmZQ2kOvomBDfWjJqLTkDYr62xPFa0J5ZohYDCr2K3rOQEF8iP3RyieArp2nDQmTB48VGfNhTs';
-function extFor(staffId,date){var a=null;EXT.forEach(function(x){if(x.staff_id===staffId&&x.day===date&&x.status==='approved'&&(!a||x.new_end>a.new_end))a=x;});return a;}
+function extFor(staffId,date){var a=null;EXT.forEach(function(x){if(x.staff_id===staffId&&x.day===date&&x.status==='approved'&&(!a||(a.new_end&&(!x.new_end||x.new_end>a.new_end))))a=x;});return a;}
+function extTitle(x,nm){return x.auto?nm+' is still clocked in':nm+' wants to stay until '+ampm(x.new_end);}
 function ampm(t){var q=String(t||'').split(':').map(Number);if(isNaN(q[0]))return t||'';var h=((q[0]+11)%12)+1;return h+(q[1]?':'+String(q[1]).padStart(2,'0'):'')+(q[0]<12?'am':'pm');}
-function extCardTxt(e,x){if(x.ot==='approved'){var a=extFor(e.staffId,e.date);return '<div class="r">✓ Stay late approved to '+esc(ampm(a.new_end))+(a.decided_name?' ('+esc(a.decided_name)+')':'')+'</div>';}
+function extCardTxt(e,x){if(x.ot==='approved'){var a=extFor(e.staffId,e.date);return '<div class="r">✓ Stay late approved '+(a.new_end?'to '+esc(ampm(a.new_end)):'(paid to clock-out)')+(a.decided_name?' ('+esc(a.decided_name)+')':'')+'</div>';}
   if(x.ot==='manager')return '<div class="r">✓ Late finish paid (manager)</div>';
   var pend=EXT.filter(function(z){return z.staff_id===e.staffId&&z.day===e.date&&z.status==='pending';})[0];
-  if(pend)return '<div class="r">⏳ Asked to stay to '+esc(ampm(pend.new_end))+'</div>';
+  if(pend)return '<div class="r">⏳ '+(pend.auto?'Stayed late without asking – waiting for a manager':'Asked to stay to '+esc(ampm(pend.new_end)))+'</div>';
+  var dec=EXT.filter(function(z){return z.staff_id===e.staffId&&z.day===e.date&&z.status==='declined'&&z.decided_name!=='Replaced by a new request';})[0];
+  if(dec&&x.ot==='unpaid')return '<div class="r">✗ Staying late declined'+(dec.decided_name?' ('+esc(dec.decided_name)+')':'')+' – paid to rota finish</div>';
   return '';}
 function loadExt(){if(!state||!state.staff)return Promise.resolve();
   var from=addDays(todayS(),-21),to=addDays(todayS(),7);
@@ -1004,8 +1007,8 @@ function extBarHtml(){
   var pend=EXT.filter(function(x){return x.status==='pending';});
   pend.forEach(function(x){var p=person(x.staff_id);var nm=p?p.name.split(' ')[0]:'Someone';
     var today=x.day===todayS();
-    h+='<div class="extreq'+(x.id===extOpenId?' hl':'')+'" id="ext-'+esc(x.id)+'"><div class="et"><b>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</b>'+
-      '<span>'+(today?'Today':(function(){var d=parseD(x.day);return DOW[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()];})())+' · rota finishes '+esc(ampm(x.rota_end))+(x.reason?' · “'+esc(x.reason)+'”':'')+'</span></div>'+
+    h+='<div class="extreq'+(x.id===extOpenId?' hl':'')+'" id="ext-'+esc(x.id)+'"><div class="et"><b>'+esc(extTitle(x,nm))+'</b>'+
+      '<span>'+(today?'Today':(function(){var d=parseD(x.day);return DOW[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()];})())+' · rota '+(x.auto?'finished ':'finishes ')+esc(ampm(x.rota_end))+(x.auto?' · didn’t ask – approve to pay the extra time':(x.reason?' · “'+esc(x.reason)+'”':''))+'</span></div>'+
       (readOnly?'':'<div class="eb"><button class="btn no" data-act="extno" data-id="'+esc(x.id)+'">✗ Decline</button><button class="btn yes" data-act="extok" data-id="'+esc(x.id)+'">✓ Approve</button></div>')+'</div>';});
   if(alertInfo&&alertInfo.on&&alertInfo.here===true&&view==='times')h+='<div class="extok">🔔 Stay-later alerts are on for this phone · <a href="#" data-act="alerttest">send a test alert</a></div>';
   return h;}
@@ -1020,7 +1023,7 @@ function openExtFromLink(){var id=extOpenId;
   if(!x)return;
   if(x.status!=='pending'){toast('Already '+x.status+(x.decided_name?' by '+x.decided_name:''));return;}
   var p=person(x.staff_id),nm=p?p.name.split(' ')[0]:'Someone';
-  openModal('<h3>'+esc(nm)+' wants to stay until '+esc(ampm(x.new_end))+'</h3><p>Rota finishes '+esc(ampm(x.rota_end))+(x.reason?'<br>“'+esc(x.reason)+'”':'')+'</p>'+
+  openModal('<h3>'+esc(extTitle(x,nm))+'</h3><p>'+(x.auto?'Their rota finished at '+esc(ampm(x.rota_end))+' and they didn’t ask to stay.<br><b>Approve</b> pays them up to when they clock out. <b>Decline</b> pays them to '+esc(ampm(x.rota_end))+' and tells them to clock out.':'Rota finishes '+esc(ampm(x.rota_end))+(x.reason?'<br>“'+esc(x.reason)+'”':''))+'</p>'+
     '<div class="acts"><button class="btn" data-m="cancel">Later</button><button class="btn bigno" data-m="no">✗ Decline</button><button class="btn bigyes" data-m="ok">✓ Approve</button></div>',
     function(b){b.querySelector('[data-m=cancel]').onclick=closeModal;b.querySelector('[data-m=ok]').onclick=function(){closeModal();extDecide(id,true);};b.querySelector('[data-m=no]').onclick=function(){closeModal();extDecide(id,false);};});}
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
